@@ -1,0 +1,340 @@
+const $=s=>document.querySelector(s)
+const suits={'萬':'wan','筒':'tong','條':'tiao'}
+const faces={
+ 東:'dong',南:'nan',西:'xi',北:'bei',中:'zhong',發:'fa',白:'bai',
+ 春:'spring',夏:'summer',秋:'autumn',冬:'winter',梅:'plum',蘭:'orchid',竹:'bamboo',菊:'chrysanthemum',牌背:'back'
+}
+function tile(t){
+ const file=faces[t] || suits[t[1]]+'-'+t[0]
+ return '<img class="tile" src="assets/mahjong/'+file+'.jpg" alt="'+t+'">'
+}
+const tiles=a=>a.map(tile).join('')
+$('.art').innerHTML=tiles(['5筒','發','中'])
+const lessons=[
+['基礎班','認識牌型，從摸牌學到胡牌','#daede0',['3萬','4萬'],[
+['先認識一副牌','萬、筒、條各有 1 到 9，字牌有東南西北、中發白。每種各 4 張，另有 8 張花牌。摸到花牌就亮出，從牌牆尾端補牌。','3萬 5筒 2條 東 中 春 夏 秋 冬 梅 蘭 竹 菊'],
+['輪到你怎麼打？','一般起手 16 張，莊家 17 張先打。之後摸一張、打一張。上家打出 3 萬，你有 1、2 萬可吃。手上有兩張 3 萬，任何一家打出第三張都可碰。吃碰後要打一張。四張相同可依規則開槓，槓後補摸。','1萬 2萬 3萬'],
+['五組加一對','順子是同花色連續三張，刻子是三張相同。一般胡牌要五組順子、刻子或槓，再加一對眼。下例最後兩張東就是眼。只差一張就能胡，稱為聽牌。','1萬 2萬 3萬 4萬 5萬 6萬 7萬 8萬 9萬 1筒 2筒 3筒 3條 4條 5條 東 東'],
+['台數怎麼看？','常見算法中，自摸 1 台，中、發、白各自成刻或槓也各 1 台。例如碰中後自摸，這兩項合計 2 台。門清自摸等組合可能另計，先確認桌規。','中 中 中']]],
+['進階班','比較進張，練習拆搭與多面聽','#f6e5c4',['3筒','5筒'],[
+['拆搭先數進張','4、5 萬可接 3 或 6 萬，最多 8 張。1、2 筒只能接 3 筒，最多 4 張。其他條件相同，優先保留兩面搭，再扣掉手中與桌面已見的張數。','4萬 5萬 1筒 2筒'],
+['找出第三種聽牌','假設已有四組和一對眼，剩下 2 到 6 條。把 4、5、6 當順子，剩下 2、3 等 1、4。改把 2、3、4 當順子，剩下 5、6 等 4、7。合起來聽 1、4、7 條。','2條 3條 4條 5條 6條'],
+['何時做大牌？','手上大多是筒子和字牌時，可考慮混一色。若要拆掉兩組現成順子才做得成，先比較剩餘摸牌次數和進張。對手已多次吃碰時，更要留意速度。','東 東 2筒 3筒 4筒']]],
+['防守班','讀懂牌河，辨認高風險牌','#dce7ef',['東','南'],[
+['看誰在收哪一門','對家接連碰筒子、吃筒子，牌河都是萬和條，可能在做混一色。中張筒可組多種順子，先別急著打。字牌也可能是他要的對子。','4筒 5筒 6筒'],
+['用已見牌排除危險','桌面已有三張北，你手上是最後一張。北不能組順子，別人也沒有北能配對，在一般牌型下可安全打出。數牌即使見三張，仍可能被拿去組順子。','北 北 北 北'],
+['別把熟張當保證','對手早巡打過 6 萬，後來可能改聽 6 萬。台麻常見規則下，自己打過的牌仍可能胡。每次有人吃碰或摸打，都要重新評估。','6萬']]],
+['逆風求生班','手氣不好時，學會減少放槍','#f3dcd3',['發','中'],[
+['先判斷還要幾步','摸牌機會不多，手裡仍有多張孤牌，對手又已亮出四組時，先找能安全打出的牌。即使拆自己的順子，也比硬推對手可能要的牌穩妥。','1萬 5筒 9條 西'],
+['留一張退路','前期有兩張用處相近的孤牌，可先處理風險可能升高的牌，保留桌面已見三張的字牌。進入後段，再用它避開危險的一巡。','南 5條'],
+['連莊時別追輸','莊家連莊不代表下一局一定會胡。每巡重新看自己的進張、對手速度與可打牌。防守能降低放槍機會，仍無法阻止對手自摸。', '東 東']]]
+]
+const base='1萬 2萬 3萬 4萬 5萬 6萬 7萬 8萬 9萬 1筒 2筒 3筒 '
+const a=base+'4條 5條 東 東', b=base+'1條 2條 白 白'
+const games=[
+['何切練習','選出能立刻聽牌的打法',[
+['打哪張能聽兩面？',a+' 中',null,'中','留下東作眼，4、5 條可等 3、6 條。'],
+['打哪張能立刻聽牌？',b+' 南',null,'南','留下白作眼，1、2 條等 3 條。']]],
+['聽牌測驗','找出所有能胡的牌',[
+['這手牌聽哪些牌？',b,['3條','1條、4條','白'],'3條','四組已完成，白作眼，邊搭只能補 3 條。'],
+['哪個選項列出全部聽牌？',a,['東','3條、6條','4條、5條'],'3條、6條','4、5 條可組成 345 或 456。'],
+['已有四副明刻，剩下這四張，聽什麼？','東 東 南 南',['東、南','東','南'],'東、南','任一對補成刻子，另一對就當眼。']]],
+['防放槍挑戰','觀察三家牌河再出牌',[
+['只考慮一般牌型，哪張最安全？','','北 5萬 3條'.split(' '),'北','三張北已在牌河，最後一張北無法幫別人湊眼、刻子或順子。',['北 2萬 1筒','3筒 北 7萬','9條 8萬 北']],
+['哪張最能排除放槍可能？','',['4筒','西','6條'],'西','三張西已現身。4 筒即使已見三張，仍能被 3、5 筒夾胡。',['4筒 西 9萬','西 1條 4筒','4筒 西 2萬']]]],
+['情境模擬','練習決定進攻或退守',[
+['牌牆將盡，你還差兩步才聽牌。下家已吃碰四組筒子，桌上已見三張發。','5筒 發',['打 5 筒拚進張','打發退守'],'打發退守','下家可能已聽筒子。最後一張發在一般牌型下安全。'],
+['莊家連莊，你起手已聽兩面，兩種胡牌都還沒出現。該怎麼做？','',['拆聽拚大牌','維持兩面聽'],'維持兩面聽','目前進張充足，不必因前幾局輸牌就犧牲速度。']]]]
+// 前幾組為副露，最後一組面子的末張為胡牌。題號固定，僅打亂出題順序。
+const points={平胡:2,碰碰胡:4,混一色:4,清一色:8,小三元:4,大三元:8,三暗刻:2,四暗刻:5,門清一摸三:3}
+const examples=[
+ ['中 123萬 456筒 678條 345萬 88筒',1,'摸','','紅中 自摸'],
+ ['發 234筒 789萬 123條 456條 99萬',2,'胡','','發財'],
+ ['白 345萬 678萬 234條 567筒 22條',1,'胡','夏','白板 正花夏'],
+ ['東 123條 456萬 789筒 234萬 66筒',1,'胡','','圈風東'],
+ ['南 456萬 123筒 789萬 345條 88筒',2,'摸','','門風南 自摸'],
+ ['北 234條 567筒 123萬 678萬 44筒',1,'胡','蘭','正花蘭'],
+ ['西 123萬 456筒 789萬 345條 99筒',0,'胡','','門清'],
+ ['中 發 567萬 234條 678筒 11萬',2,'胡','','紅中 發財'],
+ ['東 南 456條 123筒 567萬 22條',2,'胡','春','圈風東 門風南'],
+ ['白 123萬 456筒 234萬 678條 88筒',1,'摸','夏蘭','白板 自摸 正花夏 正花蘭'],
+ ['123萬 456萬 789條 234筒 567條 88筒',2,'胡','','平胡'],
+ ['234條 567條 789萬 123萬 456筒 99條',0,'胡','','平胡 門清'],
+ ['中 222萬 555筒 888萬 333條 77筒',3,'胡','','碰碰胡 紅中'],
+ ['北 111萬 444萬 777筒 999條 22筒',3,'摸','','碰碰胡 自摸'],
+ ['發 123筒 456筒 789筒 345筒 99筒',2,'胡','','混一色 發財'],
+ ['南 234條 567條 111條 678條 33條',2,'摸','','混一色 門風南 自摸'],
+ ['中 456萬 789萬 234筒 123條 88筒',1,'胡','','紅中 獨聽'],
+ ['北 123筒 456萬 789筒 123條 55萬',0,'摸','','門清一摸三 獨聽'],
+ ['中 123萬 789條 345萬 456筒 99條',0,'摸','夏','門清一摸三 紅中 正花夏'],
+ ['西 123萬 789萬 456萬 123萬 88萬',2,'胡','','混一色 獨聽'],
+ ['123萬 456萬 789萬 111萬 345萬 88萬',2,'胡','','清一色'],
+ ['123筒 456筒 789筒 234筒 567筒 99筒',2,'胡','','清一色 平胡'],
+ ['中 發 123萬 789萬 345筒 白白',2,'胡','','小三元'],
+ ['發 白 123筒 456筒 678筒 中中',2,'摸','','小三元 混一色 自摸'],
+ ['中 發 白 123條 456萬 99筒',3,'胡','','大三元'],
+ ['中 發 白 111萬 888萬 33萬',3,'摸','','大三元 混一色 碰碰胡 自摸'],
+ ['123萬 333筒 666筒 999條 456萬 22條',1,'胡','','三暗刻'],
+ ['111萬 333條 555筒 777萬 456條 99筒',0,'胡','','四暗刻 門清'],
+ ['東 中 123條 789萬 456筒 11萬',2,'胡','春','圈風東 門風東 紅中 莊家 連一 拉一 正花春',1],
+ ['東 發 123萬 789萬 345萬 66萬',2,'摸','梅','混一色 圈風東 門風東 發財 自摸 莊家 連二 拉二 正花梅',2]
+]
+function expand(group){
+ const suit=group.at(-1)
+ if(suits[suit])return [...group.slice(0,-1)].map(n=>n+suit)
+ return [...(group.length===1?group.repeat(3):group)]
+}
+function explainScore(groups,open,flowers,dealer,items,answer){
+ const has=name=>items.some(([key])=>key===name)
+ const sets=groups.slice(0,5)
+ const concealed=sets.slice(open).filter(g=>new Set(g).size===1).map(g=>g[0])
+ const suit=groups.flat().find(t=>t.length===2)[1]
+ const seat=dealer?'東':'南'
+ const flowerPair=dealer?'春、梅':'夏、蘭'
+ const last=sets[4]
+ const reasons={
+  紅中:'三張紅中組成一副刻子。',發財:'三張發財組成一副刻子。',白板:'三張白板組成一副刻子。',
+  圈風東:'本局是東風圈，東風刻得 1 台。',
+  門風東:'你坐東家，東風刻同時符合門風。',門風南:'你坐南家，南風刻符合門風。',
+  自摸:'最後一張 '+last[2]+' 是自己摸進的。',門清:'胡牌前沒有吃、碰或明槓。',
+  門清一摸三:'沒有副露，最後一張又是自摸，合計 3 台。',
+  平胡:'五組都是順子，無字、無花，兩面聽並由西家放槍。',
+  碰碰胡:'除了將眼，五組都是刻子。',混一色:'數牌只有'+suit+'子，另有字牌。',
+  清一色:'整手只有'+suit+'子，沒有字牌。',
+  獨聽:'只聽 '+last[2]+'。手中的 '+last.slice(0,2).join('、')+' 只能靠這張完成順子。',
+  小三元:'三元牌中有兩副刻子，另以兩張「'+groups[5][0]+'」作將眼。',
+  大三元:'中、發、白各有一副刻子。',
+  莊家:'本局你是莊家，先計莊家 1 台。'
+ }
+ function reason(name){
+  if(name.startsWith('正花'))return seat+'家對應'+flowerPair+'，你拿到「'+name[2]+'」。'
+  if(name.endsWith('暗刻'))return concealed.join('、')+' 各有三張，都是自己湊成的刻子。'
+  if(name.startsWith('連'))return '莊家連莊 '+dealer+' 次，每次計 1 台。'
+  if(name.startsWith('拉'))return '本題桌規每連一次再加 1 台拉莊，共 '+dealer+' 台。'
+  return reasons[name]
+ }
+ const notes=[]
+ if(has('大三元')||has('小三元'))notes.push('三元刻已包含在三元台型中，不再逐副加台。')
+ if(has('門清一摸三'))notes.push('門清和自摸已合計為 3 台，不再分開加計。')
+ if(has('四暗刻'))notes.push('四暗刻已取最高項，不能再加三暗刻。')
+ if(has('混一色'))notes.push('牌中還有字牌，所以不能算清一色。')
+ if(has('清一色'))notes.push('沒有字牌，只計清一色，不再加混一色。')
+ if(has('圈風東')&&dealer)notes.push('東風刻符合圈風和門風，兩項可以累計。')
+ if(sets.some(g=>['西','北'].includes(g[0])))notes.push('西、北都不是本局的圈風或門風，成刻也不加風牌台。')
+ for(const f of flowers)if(!flowerPair.includes(f))notes.push(seat+'家正花是'+flowerPair+'，「'+f+'」不加台。')
+ if(open)notes.push('已有 '+open+' 組副露，不能算門清。')
+ else if(has('門清'))notes.push('西家放槍不影響門清，但不能加自摸。')
+ if(has('獨聽'))notes.push('只有一種胡牌，未達本題平胡要求的兩面聽。')
+ const rows=items.map(([name,n])=>'<tr><th scope="row">'+name+'</th><td>'+n+'</td><td>'+reason(name)+'</td></tr>').join('')
+ return '<div class="breakdown"><table><caption>台數解析</caption><thead><tr><th>台型</th><th>台數</th><th>成立原因</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th>合計</th><td colspan="2">'+answer+'</td></tr></tfoot></table><b>容易算錯的地方</b><ul>'+notes.map(note=>'<li>'+note+'</li>').join('')+'</ul></div>'
+}
+function makeScore([line,open,method,flowers,names,dealer],index){
+ const groups=line.split(' ').map(expand)
+ const items=names.split(' ').map(name=>[name,points[name]||(['連二','拉二'].includes(name)?2:1)])
+ const sum=items.reduce((s,item)=>s+item[1],0)
+ const answer=sum+' 台'
+ const why=explainScore(groups,open,flowers,dealer,items,answer)
+ const row=arr=>'<div class="rack">'+arr.map(g=>'<b>'+tiles(g)+'</b>').join('')+'</div>'
+ const win=groups[4].pop()
+ const body='<div class="score">東風圈 ・ '+(dealer?'東家，莊家連 '+dealer:'南家，閒家')+' ・ '+(method==='摸'?'自摸':'西家放槍')+
+ '<br>花牌　'+(flowers||'無')+'　／　胡牌　'+win+
+ '<details><summary>查看本題桌規</summary>門清、自摸、獨聽、每副三元刻、圈風刻、門風刻及每張正花各 1 台。東配春梅，南配夏蘭。圈風與門風可累計。莊家 1 台，連 n 加 2n 台。平胡須全順、無字無花、兩面聽且非自摸。獨聽只看牌型。門清一摸三、大小三元及暗刻只取同類最高項，不另計被包含的項目。'+Object.entries(points).map(([k,v])=>k+v+'台').join('、')+'。其餘特殊台型不計。</details>'+
+ (open?'副露'+row(groups.slice(0,open)):'無副露<br>')+'手牌與胡牌（金框）'+
+ row([...groups.slice(open),[win]]).replace('<b>'+tile(win)+'</b>','<b class="win">'+tile(win)+'</b>')+'</div>'
+ return ['這副牌共幾台？','',[],answer,why,null,body]
+}
+const scoreIndex=games.length
+games.push(['台數計算','看完整牌型，練習逐項算台',examples.map(makeScore)])
+function shuffle(a){
+ for(let k=a.length-1;k>0;k--){
+ const m=Math.floor(Math.random()*(k+1))
+ ;[a[k],a[m]]=[a[m],a[k]]
+ }
+ return a
+}
+function scoreMenu(){
+ show('台數計算','選擇練習難度','<p>每回隨機出題，同一回不重複。作答後可查看各項台數。</p>')
+ for(const [i,label] of ['初級','中級','高級','全部混合'].entries()){
+ const order=shuffle(examples.map((_,k)=>k).filter(k=>i===3||Math.floor(k/10)===i))
+ button(label+' · '+order.length+' 題',()=>quiz(scoreIndex,order[0],order))
+ }
+}
+let state={done:[],total:0,right:0,miss:[]},temporary=false
+try{Object.assign(state,JSON.parse(localStorage.getItem('mj16-v1')))}catch{temporary=true}
+function save(){
+ try{localStorage.setItem('mj16-v1',JSON.stringify(state))}catch{temporary=true}
+ render()
+}
+function render(){
+ $('#count').textContent='已完成 '+state.done.length+' / 4 班'
+ for(const [selector,data,open] of [['#classes',lessons,study],['#games',games,quiz]]){
+ const box=$(selector)
+ box.innerHTML=''
+ data.forEach(([name,desc,color,faces],i)=>{
+ const el=document.createElement('button')
+ el.className='card'
+ el.innerHTML=(faces?'<div class="decor" style="--bg:'+color+'">'+tiles(faces)+'</div>':'')+'<small>'+(faces?(state.done.includes(i)?'✓ 已完成':'LESSON 0'+(i+1)):color.length+' 題')+'</small><h3>'+name+'<u>↗</u></h3><p>'+desc+'</p>'
+ el.onclick=()=>data===games&&i===scoreIndex?scoreMenu():open(i)
+ box.append(el)
+ })
+ }
+}
+const article=$('article'),dialog=$('dialog')
+function show(label,title,body){
+ article.innerHTML='<small>'+label+'</small><h2>'+title+'</h2>'+body
+ if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0
+}
+function button(name,action,style='primary',parent=article){
+ const el=document.createElement('button')
+ el.className=style
+ el.innerHTML=name
+ el.onclick=action
+ parent.append(el)
+}
+const rack=s=>s?'<div class="rack">'+tiles(s.split(' '))+'</div>':''
+function study(i,j=0){
+ const [name,,,,pages]=lessons[i], [title,desc,hand]=pages[j]
+ show(name+'　'+(j+1)+' / '+pages.length,title,rack(hand)+'<p>'+desc+'</p>')
+ if(j)button('上一頁',()=>study(i,j-1),'choice')
+ if(j+1<pages.length)button('下一頁 →',()=>study(i,j+1))
+ else button('完成課程，開始練習',()=>{
+ if(!state.done.includes(i))state.done.push(i)
+ save()
+ quiz([1,0,2,3][i])
+ })
+}
+function practiceExplanation(i,j,value,answer,why){
+ let example,tip
+ if(i===0){
+ const eye=j?'白':'東'
+ example=j?'1條 2條 3條 白 白':'3條 4條 5條 東 東|4條 5條 6條 東 東'
+ tip=value===eye?'打掉一張'+eye+'會拆掉唯一的對子，還留下孤張'+answer+'。':
+ value.endsWith('條')?'打掉'+value+'會拆掉唯一還差一張的條子搭，留下的條子和'+answer+'無法搭在一起。':
+ value===answer?'先找出四組已完成的順子和一對眼，再比較剩下三張能否互相搭配。':
+ '打掉'+value+'後，原有的四組順子無法全部保留，孤張'+answer+'也還需要處理。'
+ }else if(i===1){
+ example=['1條 2條 3條 白 白','3條 4條 5條 東 東|4條 5條 6條 東 東','東 東 東 南 南|南 南 南 東 東'][j]
+ tip=['再摸白雖能成刻，1、2 條卻不能當眼。摸 1 條或 4 條也湊不出完整順子。',
+ '摸東後剩下的 4、5 條不能當眼。摸 4 或 5 條只會讓其中一張成對，另一張仍落單。',
+ '兩對都能換角色。'+(answer===value?'只列一種會漏掉另一種。':'你還漏了'+(value==='東'?'南':'東')+'，它也能補成刻子。')][j]
+ }else if(i===2){
+ const risk=value===answer?(j?'4筒':'5萬'):value
+ const n=Number(risk[0]),s=risk[1]
+ example=[n-1,n,n+1].map(k=>k+s).join(' ')
+ tip='例如對手有 '+(n-1)+s+' 和 '+(n+1)+s+'，就可能等 '+risk+' 補順子。即使同一張數牌已出現三次，也不能排除這種聽法。'
+ }else{
+ example=j?'3條 4條 5條|4條 5條 6條':'4筒 5筒 6筒'
+ tip=j?'例如留下 4、5 條可等 3 或 6 條。拆聽後得重新湊搭，連莊本身不會增加你做成大牌的機會。':
+ '下家可能用 4、6 筒等 5 筒。你還差兩步才聽牌，剩餘摸牌機會少，先打最後一張發，下一巡再評估。'
+ }
+ const label=['完成後的搭子與將眼','胡牌後的局部牌型','對手可能組成的順子','牌型示例'][i]
+ return '<div class="breakdown"><h3>答案解析</h3><p>'+why+'</p><b>'+label+'</b>'+
+ '<div class="examples">'+example.split('|').map(row=>rack(row)).join('')+'</div><b>'+
+ (value===answer?'判斷重點':'為什麼這樣選容易出錯？')+'</b><p>'+tip+'</p></div>'
+}
+function quiz(i,j=0,order){
+ const [name,,list]=games[i], [title,hand,choices,answer,why,rivers,body]=list[j]
+ const pos=order?order.indexOf(j):j
+ const start=Math.max(0,parseInt(answer)-Math.floor(Math.random()*4))
+ const options=body?Array.from({length:4},(_,k)=>(start+k)+' 台'):choices
+ const level=body?['初級','中級','高級'][Math.floor(j/10)]+'　':''
+ show(name+'　'+level+(pos+1)+' / '+(order||list).length,title,body?body:rivers?rivers.map((s,k)=>['上家','對家','下家'][k]+rack(s)).join(''):options?rack(hand):'<p>點選要打出的牌</p><div class="rack"></div>')
+ const out=document.createElement('output')
+ if(!body)article.querySelector('h2').classList.add('practice-title')
+ function choose(value){
+ const correct=value===answer,id=i+'-'+j
+ article.querySelectorAll('button').forEach(el=>el.disabled=true)
+ state.total++
+ if(correct)state.right++
+ state.miss=state.miss.filter(x=>x!==id)
+ if(!correct)state.miss.push(id)
+ save()
+ const mistake=correct?'':'<b class="wrong">你選了 '+value+'</b>'
+ out.innerHTML='<div class="result">'+mistake+'<b class="right">'+(correct?'答對了！':'正解 ')+answer+'</b></div>'+(body?why:practiceExplanation(i,j,value,answer,why))
+ const actions=document.createElement('div')
+ actions.className='score-actions'
+ article.append(actions)
+ const score=article.querySelector('.score')
+ button(body?'查看牌面':'查看題目',()=>{
+ if(!body){dialog.scrollTop=0;return}
+ score.querySelector('details').open=false
+ score.scrollIntoView({block:'start'})
+ },'choice',actions)
+ button('回到解析',()=>out.scrollIntoView({block:'start'}),'choice',score||article)
+ if(!body)article.insertBefore(article.lastElementChild,out)
+ if(!correct)button('再試一次',()=>quiz(i,j,order),'choice',actions)
+ if(!body && j+1<list.length)button('下一題 →',()=>quiz(i,j+1),'primary',actions)
+ else if(order && pos+1<order.length)button('下一題 →',()=>quiz(i,order[pos+1],order),'primary',actions)
+ else button('查看進度',progress,'primary',actions)
+ if(body)button('重選難度',scoreMenu,'choice',out)
+ out.scrollIntoView({block:'start'})
+
+ }
+ for(const v of options||hand.split(' '))button(options?v:tile(v),()=>choose(v),options?'choice':'',$('article .rack')&&!options?$('article .rack'):article)
+ article.append(out)
+}
+function progress(){
+ show('我的進度','已完成 '+state.done.length+' / 4 班','<p>累計答對 '+state.right+' / '+state.total+' 題　'+(state.total?'正確率 '+Math.round(state.right/state.total*100)+'%':'')+'</p><p>'+(temporary?'瀏覽器無法儲存，進度僅保留至重新整理。':'進度儲存在此瀏覽器，重答也計入正確率。')+'</p><h3>待複習錯題（'+state.miss.length+'）</h3>')
+ for(const id of state.miss){
+ const [i,j]=id.split('-').map(Number)
+ button(games[i][0]+' 第 '+(j+1)+' 題',()=>quiz(i,j),'choice')
+ }
+ button('繼續學習 →',resume)
+}
+function resume(){study(lessons.findIndex((_,i)=>!state.done.includes(i))===-1?0:lessons.findIndex((_,i)=>!state.done.includes(i)))}
+$('#record').onclick=progress
+$('#start').onclick=resume
+render()
+
+function setupBanner(){
+ const hero=$('.hero'),slides=$('.slides'),pause=$('.pause')
+ const dots=hero.querySelectorAll('.dot')
+ const move=step=>select((current+step+dots.length)%dots.length)
+ let current=0,timer,hover=false,touch=null
+ let paused=matchMedia('(prefers-reduced-motion: reduce)').matches
+ function schedule(){
+  clearTimeout(timer)
+  if(!paused&&!hover&&!document.hidden&&!dialog.open&&touch===null&&!$('.intro').contains(document.activeElement))
+   timer=setTimeout(()=>move(1),5000)
+ }
+ function select(index){
+  current=index
+  slides.style.transform='translateX(-'+index*100+'%)'
+  dots.forEach((dot,i)=>{
+   dot.setAttribute('aria-current',String(i===index))
+   slides.children[i].inert=i!==index
+  })
+  schedule()
+ }
+ function updatePause(){
+  pause.textContent=paused?'▶':'Ⅱ'
+  pause.setAttribute('aria-label',paused?'播放輪播':'暫停輪播')
+  schedule()
+ }
+ pause.onclick=()=>{paused=!paused;updatePause()}
+ $('.controls button:first-child').onclick=()=>move(-1)
+ pause.previousElementSibling.onclick=()=>move(1)
+ dots.forEach((dot,i)=>dot.onclick=()=>select(i))
+ hero.onpointerenter=e=>{if(e.pointerType==='mouse'){hover=true;schedule()}}
+ hero.onpointerleave=()=>{hover=false;schedule()}
+ hero.onfocusin=schedule
+ hero.onfocusout=()=>queueMicrotask(schedule)
+ hero.onpointerdown=e=>{
+  if(e.pointerType==='mouse'||!e.isPrimary)return
+  touch=e
+  schedule()
+ }
+ hero.onpointercancel=()=>{touch=null;schedule()}
+ hero.onpointerup=e=>{
+  if(!touch||e.pointerId!==touch.pointerId)return
+  const dx=e.clientX-touch.clientX,dy=e.clientY-touch.clientY
+  touch=null
+  if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))move(dx<0?1:-1)
+  else schedule()
+ }
+ document.addEventListener('visibilitychange',schedule)
+ dialog.addEventListener('close',schedule)
+ updatePause()
+}
+setupBanner()
