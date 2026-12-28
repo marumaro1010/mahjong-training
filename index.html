@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>麻將大師養成之路</title>
+<link rel="stylesheet" href="style.css">
+<header><nav><a href="#" class="brand"><img class="logo" src="assets/logo.webp" alt="">麻將特訓班</a><a href="#courses">課程總覽</a><a href="#practice">實戰練習</a><button id="record">我的進度</button></nav></header>
+<main>
+<section class="hero" aria-label="首頁輪播">
+<div class="slides"><div class="intro">
+<div class="art" aria-hidden="true"></div>
+<div class="copy"><small>━━　台灣麻將 ・ 16 張</small>
+<h1>學會看牌，<br>打好<span>每一手。</span></h1>
+<p>從第一次摸牌到逆風防守，用實戰題練出牌感。</p>
+<button id="start">開始學習　→</button><a href="#practice">直接練習　↘</a></div>
+</div>
+<div class="poster" inert><img src="assets/banner.jpg" alt="信念，老娘是自摸王！主角手持自摸牌"></div>
+<div class="poster dogs" inert><img src="assets/dogs.png" alt="黑博美說「胡了，謝謝招待。」吉娃娃歡呼，柴犬數籌碼，白博美哭得涕淚縱橫「為什麼又是我放槍！！！」"></div></div>
+<div class="controls">
+<button aria-label="上一張">‹</button>
+<button class="dot" aria-label="第 1 張" aria-current="true"></button>
+<button class="dot" aria-label="第 2 張" aria-current="false"></button>
+<button class="dot" aria-label="第 3 張" aria-current="false"></button>
+<button aria-label="下一張">›</button>
+<button class="pause" aria-label="暫停輪播">Ⅱ</button>
+</div>
+</section>
+<section id="courses"><h2>課程總覽 <small id="count"></small></h2><div class="grid" id="classes"></div></section>
+<section id="practice"><h2>實戰練習</h2><div class="grid" id="games"></div></section>
+<footer>麻將特訓班　／　台灣十六張　・　各桌台數與特殊規則請於開局前確認</footer>
+</main>
+<dialog><form method="dialog"><button aria-label="關閉">×</button></form><article></article></dialog>
+<script src="app.js"></script>
+</html>
