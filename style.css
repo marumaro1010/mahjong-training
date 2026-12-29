@@ -124,3 +124,22 @@ output{display:block;margin-top:18px}
 .expert-options button{min-height:44px;margin:0;padding:7px 12px}
 .expert~output .result b{white-space:normal}
 @media(max-width:480px){article:has(.expert) h2{font-size:19px;margin-bottom:10px}.expert~output p{font-size:15px}.expert-options button{font-size:15px}}
+
+/* 直排題字與海報各佔一欄，窄螢幕保留完整畫面。 */
+.motto{display:grid;grid-template-columns:1fr 78% 1fr;align-items:center;justify-items:center;container-type:size}
+.motto:before{z-index:-1}
+.motto img{position:static;min-width:0;min-height:0}
+.motto span{
+ writing-mode:vertical-rl;white-space:nowrap;
+ font:700 6vw/1.1 "BiauKai","DFKai-SB","Kaiti TC","KaiTi","STKaiti","Noto Serif TC",serif;
+ letter-spacing:.15em;padding-block-start:.15em;
+ color:#ffda82;filter:drop-shadow(0 2px 3px #241000);
+}
+@supports (width:1cqh){
+ .motto{grid-template-columns:1fr auto 1fr}
+ .motto img{width:min(78cqw,133.33cqh)}
+ .motto span{font-size:min(7cqw,16cqh)}
+}
+@supports (background-clip:text){
+ .motto span{background:linear-gradient(115deg,#d99730,#fff3b2 35%,#ffc95c 65%,#fff1a3);background-clip:text;color:transparent}
+}

@@ -410,7 +410,7 @@ function render(){
  data.forEach(([name,desc,color,faces],i)=>{
  const el=document.createElement('button')
  el.className='card'
- el.innerHTML=(faces?'<div class="decor" style="--bg:'+color+'">'+tiles(faces)+'</div>':'')+'<small>'+(faces?(state.done.includes(i)?'✓ 已完成':'LESSON 0'+(i+1)):'每回 '+roundSizes[i]+' 題／共 '+color.length+' 題')+'</small><h3>'+name+'<u>↗</u></h3><p>'+desc+'</p>'
+ el.innerHTML=(faces?'<div class="decor" style="--bg:'+color+'">'+tiles(faces)+'</div>':'')+'<small>'+(faces?(state.done.includes(i)?'✓ 已完成':'LESSON 0'+(i+1)):'每回 '+roundSizes[i]+' 題')+'</small><h3>'+name+'<u>↗</u></h3><p>'+desc+'</p>'
  el.onclick=()=>data===games&&i===expertIndex?expertMenu():data===games&&i===scoreIndex?scoreMenu():open(i)
  box.append(el)
  })
