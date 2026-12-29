@@ -45,6 +45,77 @@ const games=[
 ['情境模擬','練習決定進攻或退守',[
 ['牌牆將盡，你還差兩步才聽牌。下家已吃碰四組筒子，桌上已見三張發。','5筒 發',['打 5 筒拚進張','打發退守'],'打發退守','下家可能已聽筒子。最後一張發在一般牌型下安全。'],
 ['莊家連莊，你起手已聽兩面，兩種胡牌都還沒出現。該怎麼做？','',['拆聽拚大牌','維持兩面聽'],'維持兩面聽','目前進張充足，不必因前幾局輸牌就犧牲速度。']]]]
+// 原題索引供舊版錯題紀錄使用。每組前七張為聽牌形，最後一張為何切題加入的牌。
+const patterns='11123359 12333895 11223559 12355681 12355781 12335779 12377787 12335998 12355991 12223359 12223449 12335889 12355881 11234892 11233349 12234559 23455894 12234779 23467777 22334996 23489999 22334889 23488898 11345894 11333459 33345781 12345779 33455779'
+const honors='東南西北中發白'
+const suitsList='萬筒條'
+for(const [i,p] of patterns.split(' ').entries()){
+ const s=suitsList[i%3],u=suitsList[(i+1)%3],v=suitsList[(i+2)%3]
+ const groups=['123789','345678','234567','456789'][i%4]+u+' '+['345','567','123'][i%3]+v
+ const sorted=h=>h.sort((a,b)=>Mahjong.kinds.indexOf(a)-Mahjong.kinds.indexOf(b))
+ const readyHand=sorted(unpack(groups+' '+p.slice(0,7)+s))
+ const discard=p[7]+s
+ const targets=Mahjong.waits(readyHand).map(t=>t.tile)
+ const answer=targets.join('、')
+ const details=targets.map(t=>{
+  const {sets,eye}=Mahjong.wins([...readyHand,t])[0]
+  return '補'+t+'可拆為 '+sets.map(g=>g.join('')).join('、')+'，以'+eye+'為眼。'
+ }).join('')
+ games[0][2].push(['打哪張能立刻聽牌？',sorted([...readyHand,discard]).join(' '),null,discard,
+  '打掉'+discard+'後聽'+answer+'。'+details])
+ if(i<27){
+  const wrong=[...p.slice(0,7)].map(n=>n+s).filter(t=>!targets.includes(t))
+  const other=[...new Set(wrong.concat([... '123456789'].map(n=>n+s).filter(t=>!targets.includes(t))))]
+  games[1][2].push(['哪個選項列出全部聽牌？',readyHand.join(' '),
+   [answer,targets.length>1?targets[0]:other[0],answer+'、'+other[1]],answer,details])
+ }
+ const safe=honors[i%7],second=honors[(i+2)%7],n=2+i%7
+ const risk=n+s,alt=(10-n)+u
+ const visible=[safe,risk,second,alt,safe,'9'+v,second,risk,safe]
+ // 固定重排每題的牌河，避免從相同位置猜出安全牌。
+ for(let k=visible.length-1;k>0;k--){
+  const j=(i*7+k*k+3)%(k+1)
+  ;[visible[k],visible[j]]=[visible[j],visible[k]]
+ }
+ const rows=[0,3,6].map(k=>visible.slice(k,k+3))
+ if(i%2)rows.reverse()
+ games[2][2].push(['只看牌河，哪張在一般牌型下能排除放槍？','',[safe,risk,i%2?second:alt],safe,
+  '三張'+safe+'已打出，最後一張無法湊眼或成刻，字牌也不能組順子。',
+  rows.map(r=>r.join(' '))])
+}
+// 情境只列出決策所需的局部牌型、目標和限制。
+const situations=[
+ ['上家打出 3萬，手中有 1、2萬。只想完成這個邊搭，怎麼做？','1萬 2萬','吃 3萬','碰 3萬','123萬是順子，碰牌需要手中有兩張 3萬。','1萬 2萬 3萬'],
+ ['對家打 5筒，你只有 4、6筒，尚未聽牌。能吃嗎？','4筒 6筒','不能吃','吃成 456筒','只有上家的捨牌可以吃。','4筒 5筒 6筒'],
+ ['下家打出中，你有一對中且另有將眼。想立即完成三元刻。','中 中 白 白','碰中','吃中','任一家打出的中都可用這對中碰成刻子。','中 中 中'],
+ ['上家打出西，你有東南，能否組風牌順子？','東 南','不能吃','吃成東南西','風牌只能成對或組同字刻子、槓子。','西 西 西'],
+ ['你有 7、8條且這是唯一未完成的搭。哪張能補成順子？','7條 8條','6條','5條','6、9條都能補順子，5條與 7條之間缺 6條。','6條 7條 8條'],
+ ['想保留兩面搭，這三張局部牌要打哪張？','1筒 5筒 6筒','打 1筒','打 6筒','保留 56筒可等 4、7筒，1和5相隔太遠。','4筒 5筒 6筒'],
+ ['只看進張種類，兩組搭子留哪組？','1萬 2萬 6條 7條','留 67條','留 12萬','67條等 5、8條，12萬只能等 3萬。','5條 6條 7條'],
+ ['只剩一組搭要補，四張 8萬都已打出，哪組還有進張？','7萬 9萬 2筒 4筒','留 24筒','留 79萬','79萬只能補 8萬，3筒仍未見。','2筒 3筒 4筒'],
+ ['牌河已見兩張南，你握最後兩張南。只想留作將眼，能否使用？','南 南','可以作眼','必須拆掉','將眼只需兩張相同的牌，無須再等第三張。','南 南'],
+ ['手中只有一對白能當眼。碰白後其餘牌無法立即成對，想保住這對眼。','白 白','不碰','碰白','碰出後這兩張已成副露，不能再兼作眼。','白 白'],
+ ['想保門清，上家打出可吃的 6條，尚不能胡。','4條 5條','放過','吃 6條','吃牌會形成明副露，失去門清。','4條 5條 6條'],
+ ['門清手牌自己摸齊四張北，依本桌規，宣告暗槓會失去門清嗎？','北 北 北 北','仍保有門清','失去門清','四張都是自己摸到，暗槓不屬於明副露。','北 北 北 北'],
+ ['剛完成明槓，牌牆還能補牌。下一步是什麼？','發 發 發 發','從牌尾補牌','立即捨牌','槓子有四張，結構上算一組，需先補足手牌。','發 發 發 發'],
+ ['碰過 2萬後自己摸到第四張，想把原副露擴成槓。','2萬 2萬 2萬 2萬','宣告補槓','宣告暗槓','原來的碰已公開，加入第四張屬於補槓。','2萬 2萬 2萬 2萬'],
+ ['對手補槓 3筒，恰好能讓你胡牌，沒有過水。','1筒 2筒','宣告搶槓胡','一定要等補牌後','本桌允許搶補槓，應在對手補牌前宣告。','1筒 2筒 3筒'],
+ ['上家打 4萬，既能吃又能直接胡，沒有過水。要立刻結束本局。','2萬 3萬','胡牌','先吃再胡這張','吃牌與胡牌是不同宣告，同一張不能先吃再當胡牌張。','2萬 3萬 4萬'],
+ ['你想吃上家的 7筒，另一家同時合法喊碰，無人胡牌。','5筒 6筒','讓對方碰','自己先吃','碰的優先權高於吃，和喊牌速度無關。','7筒 7筒 7筒'],
+ ['你想碰東，另一家同時合法喊胡。','東 東','由對方胡牌','自己先碰','胡牌優先於碰牌。','東 東 東'],
+ ['你剛用 3、4條吃進 2條，手中另有 2條與白。依本桌規應打哪張？','2條 白','打白','打 2條','吃牌後不可立即打出與吃進牌相同的牌。','2條 3條 4條'],
+ ['用 5、6筒吃進 4筒後，能否立刻打出另一端的 7筒？','7筒 中','打中','打 7筒','原本能以 567筒成順，吃 4筒立即換出 7筒屬於禁止的換吃。','4筒 5筒 6筒'],
+ ['你聽 3、6萬，剛放過可胡的 3萬，還沒輪到你摸牌，下一家打 6萬。','4萬 5萬','暫時不能胡','可以胡 6萬','本桌過水期間所有胡牌張都受限制。','4萬 5萬 6萬'],
+ ['摸到花牌春，牌尾尚有牌。如何處理？','春','亮花後補牌','留作將眼','花牌另列，不能當一般手牌使用。','春'],
+ ['東風圈坐南，夏與春之中哪張是你的正花？','夏 春','夏','春','正花看座位，南家對應夏與蘭。','夏 蘭'],
+ ['東風圈坐東，已有東刻。只算圈風與門風，共幾台？','東 東 東','2 台','1 台','東同時符合圈風和門風，兩項各計一台。','東 東 東'],
+ ['已經碰中，最後自己摸到胡牌張。還能算門清一摸三嗎？','中 中 中','只能算自摸等適用台型','可算門清一摸三','明碰已破門清，自摸仍可計，紅中刻另計。','中 中 中'],
+ ['明知 3條已見三張，對手仍可能用什麼方式等最後一張？','3條','用 2、4條夾胡','握一對 3條等刻','只剩一張 3條，無法另持一對，但能用相鄰數牌組順。','2條 3條 4條'],
+ ['你聽 2、5筒，手中沒有這兩種牌，牌河見一張 2筒和兩張 5筒，無其他可見牌。','3筒 4筒','未見共 5 張','牌牆必有 5 張','剩下的三張 2筒與兩張 5筒也可能在對手手上。','2筒 3筒 4筒'],
+ ['最後一巡只求不放槍。三張中已打出，另一張候選是剛摸進的生張 6條。','中 6條','打中','打 6條','最後一張中無法組一般胡牌所需的面子或將眼，6條仍可補順子。','5條 6條 7條']
+]
+for(const [title,hand,yes,no,why,example] of situations)
+ games[3][2].push([title,hand,[yes,no],yes,why,null,null,example])
 // 基礎題也使用完整牌型檢查。四副明刻題以互不重複的固定明刻還原。
 for(const q of games[0][2]){
  const rows=Mahjong.cuts(q[1].split(' ')).filter(r=>r.total)
@@ -131,10 +202,15 @@ function shuffle(a){
  }
  return a
 }
+const roundSizes=[5,5,5,5,10,10]
+function sample(i,level=3){
+ const ids=games[i][2].map((_,k)=>k)
+ return shuffle(ids.filter(k=>level===3||Math.floor(k/10)===level)).slice(0,roundSizes[i])
+}
 function scoreMenu(){
  show('台數計算','選擇練習難度','<p>每回隨機出題，同一回不重複。作答後可查看各項台數。</p>')
  for(const [i,label] of ['初級','中級','高級','全部混合'].entries()){
- const order=shuffle(examples.map((_,k)=>k).filter(k=>i===3||Math.floor(k/10)===i))
+ const order=sample(scoreIndex,i)
  button(label+' · '+order.length+' 題',()=>quiz(scoreIndex,order[0],order))
  }
 }
@@ -143,7 +219,7 @@ function scoreMenu(){
 const expertIndex=games.length
 const expert=[]
 const categories=['高階何切','複合多面聽','讀牌與防守','攻守判斷','吃碰決策','逆風實戰']
-games.push(['高手技術挑戰','30 題隨機實戰，挑戰雀神稱號',expert])
+games.push(['高手技術挑戰','每回隨機實戰，挑戰雀神稱號',expert])
 function unpack(s){
  return s.split(' ').flatMap(g=>suits[g.at(-1)]?[...g.slice(0,-1)].map(n=>n+g.at(-1)):[...g])
 }
@@ -256,17 +332,19 @@ checkCallQuestion(calls[2],2,[])
 checkCallQuestion(calls[3],0,[['吃34打白','34筒','白'],['吃67打白','67筒','白'],['吃46打白','46筒','白']])
 
 function expertMenu(){
- show('高手技術挑戰','30 題實戰','<p>每回隨機出題，不重複。評級只計首次作答，離開本回後重新開始。錯題會存入我的進度。</p>'+
+ show('高手技術挑戰','每回抽 '+roundSizes[expertIndex]+' 題','<p>每回隨機出題，不重複。評級只計首次作答，離開本回後重新開始。錯題會存入我的進度。</p><b>完整題庫分布</b><br>'+
  categories.map((c,i)=>c+'　'+expert.filter(q=>q.category===i).length+' 題').join('<br>')+
  '<p>採一般五組一對，不計特殊胡法。吃牌後不可立即打出同張或換吃另一端。未特別說明時視為沒有過水，也沒有其他玩家搶先宣告。未見張數是扣除題面已知牌後的上限，包含對手可能握有的牌。</p>')
- button('開始挑戰',()=>expertQuiz(shuffle(expert.map((_,i)=>i)),0,new Map()))
+ button('開始挑戰',()=>expertQuiz(sample(expertIndex),0,new Map()))
 }
 function expertResult(marks){
  const n=[...marks.values()].filter(Boolean).length
- const rank=n===30?'👑 雀神':n>=25?'牌桌宗師':n>=19?'麻將高手':n>=11?'牌桌老手':'麻將新秀'
- show('首次答對 '+n+' / 30　正確率 '+Math.round(n/30*100)+'%',rank,
+ const ratio=n/marks.size
+ const rank=ratio===1?'👑 雀神':ratio>=25/30?'牌桌宗師':ratio>=19/30?'麻將高手':ratio>=11/30?'牌桌老手':'麻將新秀'
+ show('首次答對 '+n+' / '+marks.size+'　正確率 '+Math.round(ratio*100)+'%',rank,
  categories.map((c,i)=>{
  const ids=[...marks.keys()].filter(id=>expert[id].category===i)
+ if(!ids.length)return ''
  return '<p>'+c+'　'+ids.filter(id=>marks.get(id)).length+' / '+ids.length+'</p>'
  }).join(''))
  button('複習錯題',progress)
@@ -280,7 +358,7 @@ function expertQuiz(order,pos,marks){
  const meld=q.meld.startsWith(seat)?q.meld.slice(3).split(' ').map(g=>row(unpack(g))).join(''):'無'
  return '<div class="seat"><b>'+seat+'</b>'+row(r)+'<div>'+meld+'</div></div>'
  }).join('')
- show(categories[q.category]+'　'+(marks?(pos+1)+' / 30':'複習 #'+(id+1)),q.title,
+ show(categories[q.category]+'　'+(marks?(pos+1)+' / '+order.length:'複習 #'+(id+1)),q.title,
  '<section class="expert"><div>牌牆剩 '+q.wall+' 張　・　你的手牌 '+q.hand.length+' 張</div>'+row(q.hand)+
  '<div class="seat"><b>位置</b><b>近期牌河 →</b><b>副露</b></div>'+board+
  '<small>僅列相關捨牌。未見張數依畫面估算，不等於牌牆餘量。</small></section>')
@@ -332,7 +410,7 @@ function render(){
  data.forEach(([name,desc,color,faces],i)=>{
  const el=document.createElement('button')
  el.className='card'
- el.innerHTML=(faces?'<div class="decor" style="--bg:'+color+'">'+tiles(faces)+'</div>':'')+'<small>'+(faces?(state.done.includes(i)?'✓ 已完成':'LESSON 0'+(i+1)):color.length+' 題')+'</small><h3>'+name+'<u>↗</u></h3><p>'+desc+'</p>'
+ el.innerHTML=(faces?'<div class="decor" style="--bg:'+color+'">'+tiles(faces)+'</div>':'')+'<small>'+(faces?(state.done.includes(i)?'✓ 已完成':'LESSON 0'+(i+1)):'每回 '+roundSizes[i]+' 題／共 '+color.length+' 題')+'</small><h3>'+name+'<u>↗</u></h3><p>'+desc+'</p>'
  el.onclick=()=>data===games&&i===expertIndex?expertMenu():data===games&&i===scoreIndex?scoreMenu():open(i)
  box.append(el)
  })
@@ -365,7 +443,21 @@ function study(i,j=0){
 }
 function practiceExplanation(i,j,value,answer,why){
  let example,tip
- if(i===0){
+ const q=games[i][2][j]
+ if(i===0&&j>=2){
+ const remaining=Mahjong.remove(q[1].split(' '),[answer])
+ example=remaining.join(' ')
+ tip=value===answer?'逐一試打後，只有這個選擇能立刻聽牌。':'打掉'+value+'後，沒有任何一張牌能補成五組一對。'
+ }else if(i===1&&j>=3){
+ example=answer.split('、').join(' ')
+ const missing=answer.split('、').filter(t=>!value.split('、').includes(t))
+ const extra=value.split('、').filter(t=>!answer.split('、').includes(t))
+ tip=(missing.length?'漏列了'+missing.join('、')+'。':'')+(extra.length?extra.join('、')+'無法補成五組一對。':'')||'可以嘗試不同的將眼，再檢查剩餘牌能否全部組成面子。'
+ }else if(i===3&&j>=2){
+ example=q[7]
+ tip=why
+ why='依題目條件，選擇「'+answer+'」。'
+ }else if(i===0){
  const eye=j?'白':'東'
  example=j?'1條 2條 3條 白 白':'3條 4條 5條 東 東|4條 5條 6條 東 東'
  tip=value===eye?'打掉一張'+eye+'會拆掉唯一的對子，還留下孤張'+answer+'。':
@@ -378,27 +470,33 @@ function practiceExplanation(i,j,value,answer,why){
  '摸東後剩下的 4、5 條不能當眼。摸 4 或 5 條只會讓其中一張成對，另一張仍落單。',
  '兩對都能換角色。'+(answer===value?'只列一種會漏掉另一種。':'你還漏了'+(value==='東'?'南':'東')+'，它也能補成刻子。')][j]
  }else if(i===2){
- const risk=value===answer?(j?'4筒':'5萬'):value
+ const risk=value===answer?q[2].find(t=>t.length===2):value
+ if(risk.length===1){
+ example=risk+' '+risk
+ tip='牌河只有兩張'+risk+'，對手還可能持有一張等你打出來湊眼。'
+ }else{
  const n=Number(risk[0]),s=risk[1]
  example=[n-1,n,n+1].map(k=>k+s).join(' ')
  tip='例如對手有 '+(n-1)+s+' 和 '+(n+1)+s+'，就可能等 '+risk+' 補順子。即使同一張數牌已出現三次，也不能排除這種聽法。'
+ }
  }else{
  example=j?'3條 4條 5條|4條 5條 6條':'4筒 5筒 6筒'
  tip=j?'例如留下 4、5 條可等 3 或 6 條。拆聽後得重新湊搭，連莊本身不會增加你做成大牌的機會。':
  '下家可能用 4、6 筒等 5 筒。你還差兩步才聽牌，剩餘摸牌機會少，先打最後一張發，下一巡再評估。'
  }
- const label=['完成後的搭子與將眼','胡牌後的局部牌型','對手可能組成的順子','牌型示例'][i]
+ const label=[j>=2?'打出後的手牌':'完成後的搭子與將眼',j>=3?'全部胡牌張':'胡牌後的局部牌型','對手可能的組合','牌型示例'][i]
  return '<div class="breakdown"><h3>答案解析</h3><p>'+why+'</p><b>'+label+'</b>'+
  '<div class="examples">'+example.split('|').map(row=>rack(row)).join('')+'</div><b>'+
  (value===answer?'判斷重點':'為什麼這樣選容易出錯？')+'</b><p>'+tip+'</p></div>'
 }
-function quiz(i,j=0,order){
+function quiz(i,j,order){
+ if(j===undefined){order=sample(i);j=order[0]}
  const [name,,list]=games[i], [title,hand,choices,answer,why,rivers,body]=list[j]
- const pos=order?order.indexOf(j):j
+ const pos=order?order.indexOf(j):0
  const start=Math.max(0,parseInt(answer)-Math.floor(Math.random()*4))
- const options=body?Array.from({length:4},(_,k)=>(start+k)+' 台'):choices
+ const options=body?Array.from({length:4},(_,k)=>(start+k)+' 台'):choices&&shuffle([...choices])
  const level=body?['初級','中級','高級'][Math.floor(j/10)]+'　':''
- show(name+'　'+level+(pos+1)+' / '+(order||list).length,title,body?body:rivers?rivers.map((s,k)=>['上家','對家','下家'][k]+rack(s)).join(''):options?rack(hand):'<p>點選要打出的牌</p><div class="rack"></div>')
+ show(name+'　'+level+(order?(pos+1)+' / '+order.length:'複習 #'+(j+1)),title,body?body:rivers?rivers.map((s,k)=>['上家','對家','下家'][k]+rack(s)).join(''):options?rack(hand):'<p>點選要打出的牌</p><div class="rack"></div>')
  const out=document.createElement('output')
  if(!body)article.querySelector('h2').classList.add('practice-title')
  function choose(value){
@@ -419,8 +517,7 @@ function quiz(i,j=0,order){
  button('回到解析',()=>out.scrollIntoView({block:'start'}),'choice',score||article)
  if(!body)article.insertBefore(article.lastElementChild,out)
  if(!correct)button('再試一次',()=>quiz(i,j,order),'choice',actions)
- if(!body && j+1<list.length)button('下一題 →',()=>quiz(i,j+1),'primary',actions)
- else if(order && pos+1<order.length)button('下一題 →',()=>quiz(i,order[pos+1],order),'primary',actions)
+ if(order && pos+1<order.length)button('下一題 →',()=>quiz(i,order[pos+1],order),'primary',actions)
  else button('查看進度',progress,'primary',actions)
  if(body)button('重選難度',scoreMenu,'choice',out)
  out.scrollIntoView({block:'start'})

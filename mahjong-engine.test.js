@@ -80,9 +80,9 @@ for(const [i,q] of expert.entries()){
 
 
 })
-test('9 題基礎練習與 30 題算台',()=>{
- assert.equal(games.flatMap(g=>g[2]).length,69)
- assert.deepEqual(Array.from(games.slice(0,4).flatMap(g=>g[2]),q=>q[3]),
+test('120 題基礎練習與 30 題算台',()=>{
+ assert.equal(games.flatMap(g=>g[2]).length,180)
+ assert.deepEqual(Array.from(games.slice(0,4).flatMap((g,i)=>g[2].slice(0,[2,3,2,2][i])),q=>q[3]),
  ['中','南','3條','3條、6條','東、南','北','西','打發退守','維持兩面聽'])
  const expected=[2,1,2,1,2,1,1,2,2,4,2,3,5,5,5,6,2,4,5,5,8,10,4,9,8,17,2,6,7,14]
  examples.forEach(([line,open,win],i)=>{
@@ -188,4 +188,40 @@ test('搶胡時所有座位皆有機會，截胡先後依實際出牌者',()=>{
 test('一般胡法不接受七對加一刻，未見數為零仍可辨識牌型',()=>{
  assert(!M.wins(unpack('東東 南南 西西 北北 中中 發發 白白 111萬')).length)
  assert.deepEqual(M.waits(hand.slice(0,-1),[],['東','東','東']),[{tile:'東',left:0}])
+})
+
+test('六類題庫與每回抽樣，保留原始題號',()=>{
+ const {sample,practiceExplanation}=vm.runInNewContext('({sample,practiceExplanation})',context)
+ for(const [i,[,,bank]] of games.entries()){
+  assert.equal(bank.length,30)
+  const before=JSON.stringify(bank)
+  assert.equal(new Set(bank.map(q=>JSON.stringify(q))).size,30)
+  for(let k=0;k<50;k++){
+   const ids=sample(i)
+   assert.equal(ids.length,i<4?5:10)
+   assert.equal(new Set(ids).size,ids.length)
+   assert(ids.every(id=>bank[id]))
+  }
+  assert.equal(JSON.stringify(bank),before)
+  if(i>=4)continue
+  for(const [j,[title,hand,choices,answer,why,rivers]] of bank.entries()){
+   const options=choices||hand.split(' ')
+   assert(title&&why&&options.includes(answer))
+   if(choices)assert.equal(new Set(options).size,options.length)
+   if(i===0){
+    const cards=hand.split(' ')
+    assert(!M.wins(cards).length)
+    assert.deepEqual(M.cuts(cards).filter(r=>r.targets.length).map(r=>r.tile),[answer])
+   }
+   if(i===2)assert.equal(M.count(rivers.join(' ').split(' '),answer),3)
+   for(const pick of options){
+    const html=practiceExplanation(i,j,pick,answer,why)
+    assert(!/undefined|NaN|0萬|0筒|0條/.test(html),i+'-'+j)
+    for(const [,file] of html.matchAll(/src="([^"]+)"/g))assert(fs.existsSync(__dirname+'/'+file),file)
+   }
+  }
+ }
+ for(let level=0;level<3;level++){
+  assert.deepEqual(Array.from(sample(4,level)).sort((a,b)=>a-b),Array.from({length:10},(_,k)=>level*10+k))
+ }
 })
