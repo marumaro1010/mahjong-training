@@ -181,18 +181,41 @@ function waits(s){
 }
 const wan=s=>[...s].map(n=>n+'萬').join('、')
 const fixed='123789筒 456條 '
+// 一般胡牌必須有且僅有一門含將眼，字牌不可成順。
+function isWinningHand(hand){
+ if(hand.length!==17)return false
+ let pairs=0
+ for(const suit of Object.keys(suits)){
+  const digits=hand.filter(t=>t[1]===suit).map(t=>t[0]).sort().join('')
+  const pair=digits.length%3===2
+  if(!complete(digits,pair))return false
+  if(pair)pairs++
+ }
+ for(const honor of '東南西北中發白'){
+  const n=count(hand,honor)
+  if(n===1||n===4)return false
+  if(n===2)pairs++
+ }
+ return pairs===1
+}
 function addExpert(category,title,hand,wall,rivers,meld,options,why,tip){
- expert.push({category,title,hand:unpack(hand),wall,rivers:rivers.split('/').map(unpack),
+ const cards=unpack(hand)
+ const discards=rivers.split('/').map(unpack)
+ const visible=cards.concat(discards.flat(),meld?unpack(meld.slice(3)):[])
+ if(cards.length!==([1,4].includes(category)?16:17)||
+    visible.some(t=>count(visible,t)>4)||isWinningHand(cards))
+  throw new Error('高手題 '+(expert.length+1)+' 已胡牌或張數不合法')
+ expert.push({category,title,hand:cards,wall,rivers:discards,
   meld,options,answer:options[0],why,tip})
 }
 // 另外三組與萬子無交集，僅枚舉萬子的順子、刻子與將眼。
 const cuts=[
- ['11234567','14/79/36','拆一對一萬後，萬子仍能重組。比較各組三面聽占用了多少自己的牌。'],
- ['22234567','25/89/99','二萬能當刻子也能作眼。保留暗刻附近的連張，別只看最外側的兩面。'],
+ ['12234567','14/79/36','打 1萬和打 2萬都是三面聽，但牌河已見 1、4、7萬各一張，打 1萬多出三張機會。'],
+ ['22345667','25/89/99','拆一張 6萬後，除了 5、8萬，還能摸 2萬，排成 22、234、567。打 3萬則少了這一種。'],
  ['33445567','36/36/68','連對拆開後有多種兩面聽。六萬已在牌河出現三次。'],
  ['34567789','18/25/48','兩張七萬看似可以作眼，但拆掉一張後可讓將眼隨進張改變。'],
- ['22345678','25/58/28','保留二萬作眼的同時，也要考慮改用其他牌作眼的可能。'],
- ['12344567','147/147/17','三面聽未必勝過兩面聽。先扣掉三家都打過的牌。']
+ ['12345678','25/58/28','打 8萬和打 1萬都聽三種。2、5、8萬各有兩張在牌河，打 8萬改聽 1、4、7萬，未見張數從三張提高到九張。'],
+ ['23445567','147/147/17','打 5萬雖聽 1、4、7萬，但 4萬和 7萬都已見四張，只剩一張 1萬未見。打 4萬能避開這些已耗盡的牌。']
 ]
 for(const [i,[s,seen,tip]] of cuts.entries()){
  const rows=[...new Set(s)].map(x=>{
@@ -201,6 +224,7 @@ for(const [i,[s,seen,tip]] of cuts.entries()){
   const n=w.reduce((v,t)=>v+4-count([...s,...seen],t),0)
   return {x,w,n}
  }).sort((a,b)=>b.n-a.n)
+ if(!rows[0].n||rows[0].n===rows[1].n)throw new Error('何切題缺少唯一最佳解 '+s)
  const options=rows.map(r=>r.x+'萬')
  const why=rows.map(r=>'打 '+r.x+'萬　'+(r.w.length?'聽 '+wan(r.w)+'，未見 '+r.n+' 張':'未聽牌')).join('<br>')
  addExpert(0,'打哪張萬子，聽牌後未見的胡牌張數最多？',fixed+s+'萬',64-i*3,
