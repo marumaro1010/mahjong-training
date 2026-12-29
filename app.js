@@ -45,102 +45,81 @@ const games=[
 ['情境模擬','練習決定進攻或退守',[
 ['牌牆將盡，你還差兩步才聽牌。下家已吃碰四組筒子，桌上已見三張發。','5筒 發',['打 5 筒拚進張','打發退守'],'打發退守','下家可能已聽筒子。最後一張發在一般牌型下安全。'],
 ['莊家連莊，你起手已聽兩面，兩種胡牌都還沒出現。該怎麼做？','',['拆聽拚大牌','維持兩面聽'],'維持兩面聽','目前進張充足，不必因前幾局輸牌就犧牲速度。']]]]
-// 前幾組為副露，最後一組面子的末張為胡牌。題號固定，僅打亂出題順序。
-const points={平胡:2,碰碰胡:4,混一色:4,清一色:8,小三元:4,大三元:8,三暗刻:2,四暗刻:5,門清一摸三:3}
+// 基礎題也使用完整牌型檢查。四副明刻題以互不重複的固定明刻還原。
+for(const q of games[0][2]){
+ const rows=Mahjong.cuts(q[1].split(' ')).filter(r=>r.total)
+ if(rows.length!==1||rows[0].tile!==q[3])throw Error('何切題答案不一致')
+}
+for(const [i,q] of games[1][2].entries()){
+ const melds=i===2?[...'西北中發'].map(t=>publicSet([t,t,t])):[]
+ if(Mahjong.waits(q[1].split(' '),melds).map(t=>t.tile).join('、')!==q[3])throw Error('聽牌題答案不一致')
+}
+for(const q of games[2][2]){
+ const rivers=q[5].join(' ').split(' ')
+ if(!Mahjong.valid(rivers.concat(q[2]))||q[3].length!==1||Mahjong.count(rivers,q[3])!==3)
+  throw Error('防守題已見牌不一致')
+}
+// 牌組、已公開組數、實際胡牌張、來源、花牌、門風、連莊數。題號固定供錯題複習。
 const examples=[
- ['中 123萬 456筒 678條 345萬 88筒',1,'摸','','紅中 自摸'],
- ['發 234筒 789萬 123條 456條 99萬',2,'胡','','發財'],
- ['白 345萬 678萬 234條 567筒 22條',1,'胡','夏','白板 正花夏'],
- ['東 123條 456萬 789筒 234萬 66筒',1,'胡','','圈風東'],
- ['南 456萬 123筒 789萬 345條 88筒',2,'摸','','門風南 自摸'],
- ['北 234條 567筒 123萬 678萬 44筒',1,'胡','蘭','正花蘭'],
- ['西 123萬 456筒 789萬 345條 99筒',0,'胡','','門清'],
- ['中 發 567萬 234條 678筒 11萬',2,'胡','','紅中 發財'],
- ['東 南 456條 123筒 567萬 22條',2,'胡','春','圈風東 門風南'],
- ['白 123萬 456筒 234萬 678條 88筒',1,'摸','夏蘭','白板 自摸 正花夏 正花蘭'],
- ['123萬 456萬 789條 234筒 567條 88筒',2,'胡','','平胡'],
- ['234條 567條 789萬 123萬 456筒 99條',0,'胡','','平胡 門清'],
- ['中 222萬 555筒 888萬 333條 77筒',3,'胡','','碰碰胡 紅中'],
- ['北 111萬 444萬 777筒 999條 22筒',3,'摸','','碰碰胡 自摸'],
- ['發 123筒 456筒 789筒 345筒 99筒',2,'胡','','混一色 發財'],
- ['南 234條 567條 111條 678條 33條',2,'摸','','混一色 門風南 自摸'],
- ['中 456萬 789萬 234筒 123條 88筒',1,'胡','','紅中 獨聽'],
- ['北 123筒 456萬 789筒 123條 55萬',0,'摸','','門清一摸三 獨聽'],
- ['中 123萬 789條 345萬 456筒 99條',0,'摸','夏','門清一摸三 紅中 正花夏'],
- ['西 123萬 789萬 456萬 123萬 88萬',2,'胡','','混一色 獨聽'],
- ['123萬 456萬 789萬 111萬 345萬 88萬',2,'胡','','清一色'],
- ['123筒 456筒 789筒 234筒 567筒 99筒',2,'胡','','清一色 平胡'],
- ['中 發 123萬 789萬 345筒 白白',2,'胡','','小三元'],
- ['發 白 123筒 456筒 678筒 中中',2,'摸','','小三元 混一色 自摸'],
- ['中 發 白 123條 456萬 99筒',3,'胡','','大三元'],
- ['中 發 白 111萬 888萬 33萬',3,'摸','','大三元 混一色 碰碰胡 自摸'],
- ['123萬 333筒 666筒 999條 456萬 22條',1,'胡','','三暗刻'],
- ['111萬 333條 555筒 777萬 456條 99筒',0,'胡','','四暗刻 門清'],
- ['東 中 123條 789萬 456筒 11萬',2,'胡','春','圈風東 門風東 紅中 莊家 連一 拉一 正花春',1],
- ['東 發 123萬 789萬 345萬 66萬',2,'摸','梅','混一色 圈風東 門風東 發財 自摸 莊家 連二 拉二 正花梅',2]
+ ['中 123萬 456筒 678條 345萬 88筒',1,'5萬','摸','','南',0],
+ ['發 234筒 789萬 123條 456條 99萬',2,'6條','胡','','南',0],
+ ['白 345萬 678萬 234條 567筒 22條',1,'7筒','胡','夏','南',0],
+ ['東 123條 456萬 789筒 234萬 66筒',1,'4萬','胡','','南',0],
+ ['南 456萬 123筒 789萬 345條 88筒',2,'5條','摸','','南',0],
+ ['北 234條 567筒 123萬 678萬 44筒',1,'8萬','胡','蘭','南',0],
+ ['西 123萬 456筒 789萬 345條 99筒',0,'5條','胡','','南',0],
+ ['中 發 567萬 234條 678筒 11萬',2,'8筒','胡','','南',0],
+ ['東 南 456條 123筒 567萬 22條',2,'7萬','胡','春','南',0],
+ ['白 123萬 456筒 234萬 678條 88筒',1,'8條','摸','夏蘭','南',0],
+ ['123萬 456萬 789條 234筒 567條 88筒',2,'7條','胡','','南',0],
+ ['234條 567條 789萬 123萬 456筒 99條',0,'6筒','胡','','南',0],
+ ['中 222萬 555筒 888萬 333條 77筒',3,'3條','胡','','南',0],
+ ['北 111萬 444萬 777筒 999條 22筒',3,'9條','摸','','南',0],
+ ['發 123筒 456筒 789筒 345筒 99筒',2,'5筒','胡','','南',0],
+ ['南 234條 567條 111條 678條 33條',2,'8條','摸','','南',0],
+ ['中 456萬 789萬 234筒 123條 88筒',1,'3條','胡','','南',0],
+ ['北 123筒 456萬 789筒 123條 55萬',0,'3條','摸','','南',0],
+ ['中 123萬 789條 345萬 456筒 99條',0,'6筒','摸','夏','南',0],
+ ['西 123萬 789萬 456萬 123萬 88萬',2,'3萬','胡','','南',0],
+ ['123萬 456萬 789萬 111萬 345萬 88萬',2,'5萬','胡','','南',0],
+ ['123筒 456筒 789筒 234筒 567筒 99筒',2,'7筒','胡','','南',0],
+ ['中 發 123萬 789萬 345筒 白白',2,'5筒','胡','','南',0],
+ ['發 白 123筒 456筒 678筒 中中',2,'8筒','摸','','南',0],
+ ['中 發 白 123條 456萬 99筒',3,'6萬','胡','','南',0],
+ ['中 發 白 111萬 888萬 33萬',3,'8萬','摸','','南',0],
+ ['123萬 333筒 666筒 999條 456萬 22條',1,'6萬','胡','','南',0],
+ ['111萬 333條 555筒 777萬 456條 99筒',0,'6條','胡','','南',0],
+ ['東 中 123條 789萬 456筒 11萬',2,'6筒','胡','春','東',1],
+ ['東 發 123萬 789萬 345萬 66萬',2,'5萬','摸','梅','東',2]
 ]
 function expand(group){
  const suit=group.at(-1)
  if(suits[suit])return [...group.slice(0,-1)].map(n=>n+suit)
  return [...(group.length===1?group.repeat(3):group)]
 }
-function explainScore(groups,open,flowers,dealer,items,answer){
- const has=name=>items.some(([key])=>key===name)
- const sets=groups.slice(0,5)
- const concealed=sets.slice(open).filter(g=>new Set(g).size===1).map(g=>g[0])
- const suit=groups.flat().find(t=>t.length===2)[1]
- const seat=dealer?'東':'南'
- const flowerPair=dealer?'春、梅':'夏、蘭'
- const last=sets[4]
- const reasons={
-  紅中:'三張紅中組成一副刻子。',發財:'三張發財組成一副刻子。',白板:'三張白板組成一副刻子。',
-  圈風東:'本局是東風圈，東風刻得 1 台。',
-  門風東:'你坐東家，東風刻同時符合門風。',門風南:'你坐南家，南風刻符合門風。',
-  自摸:'最後一張 '+last[2]+' 是自己摸進的。',門清:'胡牌前沒有吃、碰或明槓。',
-  門清一摸三:'沒有副露，最後一張又是自摸，合計 3 台。',
-  平胡:'五組都是順子，無字、無花，兩面聽並由西家放槍。',
-  碰碰胡:'除了將眼，五組都是刻子。',混一色:'數牌只有'+suit+'子，另有字牌。',
-  清一色:'整手只有'+suit+'子，沒有字牌。',
-  獨聽:'只聽 '+last[2]+'。手中的 '+last.slice(0,2).join('、')+' 只能靠這張完成順子。',
-  小三元:'三元牌中有兩副刻子，另以兩張「'+groups[5][0]+'」作將眼。',
-  大三元:'中、發、白各有一副刻子。',
-  莊家:'本局你是莊家，先計莊家 1 台。'
- }
- function reason(name){
-  if(name.startsWith('正花'))return seat+'家對應'+flowerPair+'，你拿到「'+name[2]+'」。'
-  if(name.endsWith('暗刻'))return concealed.join('、')+' 各有三張，都是自己湊成的刻子。'
-  if(name.startsWith('連'))return '莊家連莊 '+dealer+' 次，每次計 1 台。'
-  if(name.startsWith('拉'))return '本題桌規每連一次再加 1 台拉莊，共 '+dealer+' 台。'
-  return reasons[name]
- }
- const notes=[]
- if(has('大三元')||has('小三元'))notes.push('三元刻已包含在三元台型中，不再逐副加台。')
- if(has('門清一摸三'))notes.push('門清和自摸已合計為 3 台，不再分開加計。')
- if(has('四暗刻'))notes.push('四暗刻已取最高項，不能再加三暗刻。')
- if(has('混一色'))notes.push('牌中還有字牌，所以不能算清一色。')
- if(has('清一色'))notes.push('沒有字牌，只計清一色，不再加混一色。')
- if(has('圈風東')&&dealer)notes.push('東風刻符合圈風和門風，兩項可以累計。')
- if(sets.some(g=>['西','北'].includes(g[0])))notes.push('西、北都不是本局的圈風或門風，成刻也不加風牌台。')
- for(const f of flowers)if(!flowerPair.includes(f))notes.push(seat+'家正花是'+flowerPair+'，「'+f+'」不加台。')
- if(open)notes.push('已有 '+open+' 組副露，不能算門清。')
- else if(has('門清'))notes.push('西家放槍不影響門清，但不能加自摸。')
- if(has('獨聽'))notes.push('只有一種胡牌，未達本題平胡要求的兩面聽。')
- const rows=items.map(([name,n])=>'<tr><th scope="row">'+name+'</th><td>'+n+'</td><td>'+reason(name)+'</td></tr>').join('')
- return '<div class="breakdown"><table><caption>台數解析</caption><thead><tr><th>台型</th><th>台數</th><th>成立原因</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th>合計</th><td colspan="2">'+answer+'</td></tr></tfoot></table><b>容易算錯的地方</b><ul>'+notes.map(note=>'<li>'+note+'</li>').join('')+'</ul></div>'
+function publicSet(tiles){
+ return {type:Mahjong.sequence(tiles)?'chi':'pong',tiles}
 }
-function makeScore([line,open,method,flowers,names,dealer],index){
+function makeScore([line,open,win,method,flowers,seat,streak]){
+ if(!['摸','胡'].includes(method)||!Number.isInteger(open)||open<0||open>5)throw Error('題目來源或副露數錯誤')
  const groups=line.split(' ').map(expand)
- const items=names.split(' ').map(name=>[name,points[name]||(['連二','拉二'].includes(name)?2:1)])
- const sum=items.reduce((s,item)=>s+item[1],0)
- const answer=sum+' 台'
- const why=explainScore(groups,open,flowers,dealer,items,answer)
+ const melds=groups.slice(0,open).map(publicSet)
+ const hand=groups.slice(open).flat()
+ const result=Tai.score({hand,melds,tile:win,source:method==='摸'?'draw':'discard',
+  from:method==='摸'?null:'西',seat,streak,flowers:[...flowers]})
+ const {items,notes,total,waiting}=result
+ const answer=total+' 台'
+ const rows=items.map(({name,n,reason})=>'<tr><th scope="row">'+name+'</th><td>'+n+'</td><td>'+reason+'</td></tr>').join('')
+ const arrangement=result.sets.map(g=>g.join('')).concat('眼 '+result.eye+'×2').join('、')
+ const why='<div class="breakdown"><p>手內拆法　'+arrangement+'</p><table><caption>最高合法台數</caption><thead><tr><th>台型</th><th>台數</th><th>成立原因</th></tr></thead><tbody>'+rows+
+ '</tbody><tfoot><tr><th>合計</th><td colspan="2">'+answer+'</td></tr></tfoot></table><b>胡牌前聽 '+waiting.map(t=>t.tile).join('、')+'</b>'+
+ '<ul>'+notes.map(note=>'<li>'+note+'</li>').join('')+'</ul></div>'
  const row=arr=>'<div class="rack">'+arr.map(g=>'<b>'+tiles(g)+'</b>').join('')+'</div>'
- const win=groups[4].pop()
- const body='<div class="score">東風圈 ・ '+(dealer?'東家，莊家連 '+dealer:'南家，閒家')+' ・ '+(method==='摸'?'自摸':'西家放槍')+
+ const body='<div class="score">東風圈 ・ '+seat+'家，'+(seat==='東'?'莊家連 '+streak:'閒家')+' ・ '+(method==='摸'?'自摸':'西家放槍')+
  '<br>花牌　'+(flowers||'無')+'　／　胡牌　'+win+
- '<details><summary>查看本題桌規</summary>門清、自摸、獨聽、每副三元刻、圈風刻、門風刻及每張正花各 1 台。東配春梅，南配夏蘭。圈風與門風可累計。莊家 1 台，連 n 加 2n 台。平胡須全順、無字無花、兩面聽且非自摸。獨聽只看牌型。門清一摸三、大小三元及暗刻只取同類最高項，不另計被包含的項目。'+Object.entries(points).map(([k,v])=>k+v+'台').join('、')+'。其餘特殊台型不計。</details>'+
+ '<details><summary>查看本題桌規</summary>採一般五組一對，不採嚦咕嚦咕。門清、自摸、獨聽、每副三元刻、圈風刻、門風刻及每張正花各 1 台。東配春梅，南配夏蘭。圈風與門風可累計。莊家胡牌或放槍加 1 台，連 n 加 2n 台。平胡須全順、無字無花、兩面聽且非自摸。獨聽按牌型計。搶槓、槓上開花、海底撈月、河底撈魚各 1 台。取最高合法拆法，同類不重複。'+Object.entries(Tai.points).map(([k,v])=>k+v+'台').join('、')+'。</details>'+
  (open?'副露'+row(groups.slice(0,open)):'無副露<br>')+'手牌與胡牌（金框）'+
- row([...groups.slice(open),[win]]).replace('<b>'+tile(win)+'</b>','<b class="win">'+tile(win)+'</b>')+'</div>'
+ '<div class="rack">'+tiles(Mahjong.remove(hand,[win]))+'<b class="win">'+tile(win)+'</b></div></div>'
  return ['這副牌共幾台？','',[],answer,why,null,body]
 }
 const scoreIndex=games.length
@@ -169,42 +148,16 @@ function unpack(s){
  return s.split(' ').flatMap(g=>suits[g.at(-1)]?[...g.slice(0,-1)].map(n=>n+g.at(-1)):[...g])
 }
 function count(a,x){return a.filter(v=>v===x).length}
-function complete(s,pair=true){
- if(!s)return !pair
- const x=Number(s[0])
- return (pair&&s.startsWith(''+x+x)&&complete(s.slice(2),false))||
- (s.startsWith(''+x+x+x)&&complete(s.slice(3),pair))||
- (x<=7&&s.includes(x+1)&&s.includes(x+2)&&complete(s.slice(1).replace(x+1,'').replace(x+2,''),pair))
-}
-function waits(s){
- return [...'123456789'].filter(x=>count([...s],x)<4&&complete([...s,x].sort().join('')))
-}
 const wan=s=>[...s].map(n=>n+'萬').join('、')
 const fixed='123789筒 456條 '
-// 一般胡牌必須有且僅有一門含將眼，字牌不可成順。
-function isWinningHand(hand){
- if(hand.length!==17)return false
- let pairs=0
- for(const suit of Object.keys(suits)){
-  const digits=hand.filter(t=>t[1]===suit).map(t=>t[0]).sort().join('')
-  const pair=digits.length%3===2
-  if(!complete(digits,pair))return false
-  if(pair)pairs++
- }
- for(const honor of '東南西北中發白'){
-  const n=count(hand,honor)
-  if(n===1||n===4)return false
-  if(n===2)pairs++
- }
- return pairs===1
-}
 function addExpert(category,title,hand,wall,rivers,meld,options,why,tip){
  const cards=unpack(hand)
  const discards=rivers.split('/').map(unpack)
- const visible=cards.concat(discards.flat(),meld?unpack(meld.slice(3)):[])
- if(cards.length!==([1,4].includes(category)?16:17)||
-    visible.some(t=>count(visible,t)>4)||isWinningHand(cards))
-  throw new Error('高手題 '+(expert.length+1)+' 已胡牌或張數不合法')
+ const shown=meld?meld.slice(3).split(' ').map(g=>publicSet(unpack(g))):[]
+ if(shown.length>5||!shown.every(Mahjong.legalMeld))throw Error('副露不合法')
+ const drawn=![1,4].includes(category)
+ Mahjong.check(cards,[],drawn,discards.flat().concat(shown.flatMap(m=>m.tiles)))
+ if(drawn&&Mahjong.wins(cards).length)throw Error('高手題已胡牌')
  expert.push({category,title,hand:cards,wall,rivers:discards,
   meld,options,answer:options[0],why,tip})
 }
@@ -218,12 +171,8 @@ const cuts=[
  ['23445567','147/147/17','打 5萬雖聽 1、4、7萬，但 4萬和 7萬都已見四張，只剩一張 1萬未見。打 4萬能避開這些已耗盡的牌。']
 ]
 for(const [i,[s,seen,tip]] of cuts.entries()){
- const rows=[...new Set(s)].map(x=>{
-  const rest=s.replace(x,'')
-  const w=waits(rest)
-  const n=w.reduce((v,t)=>v+4-count([...s,...seen],t),0)
-  return {x,w,n}
- }).sort((a,b)=>b.n-a.n)
+ const rows=Mahjong.cuts(unpack(fixed+s+'萬'),[],[...seen.replaceAll('/','')].map(n=>n+'萬'))
+  .filter(r=>r.tile.endsWith('萬')).map(r=>({x:r.tile[0],w:r.targets.map(t=>t.tile[0]),n:r.total}))
  if(!rows[0].n||rows[0].n===rows[1].n)throw new Error('何切題缺少唯一最佳解 '+s)
  const options=rows.map(r=>r.x+'萬')
  const why=rows.map(r=>'打 '+r.x+'萬　'+(r.w.length?'聽 '+wan(r.w)+'，未見 '+r.n+' 張':'未聽牌')).join('<br>')
@@ -238,7 +187,7 @@ const shapes=[
  ['2344456','17','1478','摸 1 可排 123、456、44；摸 7 可排 234、567、44；摸 4 則排 234、456、44。']
 ]
 for(const [i,[s,a,b,tip]] of shapes.entries()){
- const w=waits(s),seen=['19','27','39','16','58'][i]
+ const w=Mahjong.waits(unpack(fixed+s+'萬')).map(t=>t.tile[0]),seen=['19','27','39','16','58'][i]
  const counts=w.map(n=>n+'萬 × '+(4-count([...s,...seen],n)))
  addExpert(1,'哪些牌能胡？選出完整組合。',fixed+s+'萬',44-i*4,
   seen[0]+'萬 北/東 8條/'+seen[1]+'萬 白','',[wan(w),wan(a),wan(b)],tip,'未見張數　'+counts.join('、')+'。別把固定的三組順子拆掉。')
@@ -277,10 +226,39 @@ const decisions=[
 for(const [cat,title,hand,wall,river,meld,opts,why,tip] of decisions)
  addExpert(cat,title,hand,wall,river,meld,opts.split(' '),why,tip)
 
+// 吃碰練習按玩家 0、下家 1、對家 2、上家 3 排序。比較各操作後可胡的未見張數。
+function checkCallQuestion(q,sourceIndex,plans){
+ const player={seat:0,hand:q.hand}
+ const from=3-sourceIndex
+ const tile=q.rivers[sourceIndex].at(-1)
+ const available=Mahjong.claims(player,from,tile)
+ if(available.some(a=>a.type==='win'))throw Error('可胡牌，應先處理胡牌')
+ if(!plans.length){
+  if(available.length)throw Error('仍有合法吃碰')
+  q.answer='不能吃也不能碰'
+  return
+ }
+ const seen=q.rivers.flat()
+ const results=plans.map(([label,take,discard])=>{
+  const next=Mahjong.callAndDiscard(player,from,tile,unpack(take),discard)
+  const targets=Mahjong.waits(next.hand,next.melds,[...Mahjong.remove(seen,[tile]),discard])
+  return {label,targets,total:targets.reduce((n,t)=>n+t.left,0)}
+ }).sort((a,b)=>b.total-a.total)
+ if(!results[0].total||results[0].total===results[1].total)throw Error('吃碰題缺少唯一答案')
+ q.answer=results[0].label
+ q.tip+='<br>'+results.map(r=>r.label+'　'+(r.targets.length?'聽 '+r.targets.map(t=>t.tile).join('、')+'，未見 '+r.total+' 張':'未聽牌')).join('<br>')
+}
+
+const calls=expert.filter(q=>q.category===4)
+checkCallQuestion(calls[0],0,[['吃12打北','12條','北'],['吃45打北','45條','北']])
+checkCallQuestion(calls[1],1,[['碰東打北','東東','北'],['碰東打白','東東','白']])
+checkCallQuestion(calls[2],2,[])
+checkCallQuestion(calls[3],0,[['吃34打白','34筒','白'],['吃67打白','67筒','白'],['吃46打白','46筒','白']])
+
 function expertMenu(){
  show('高手技術挑戰','30 題實戰','<p>每回隨機出題，不重複。評級只計首次作答，離開本回後重新開始。錯題會存入我的進度。</p>'+
  categories.map((c,i)=>c+'　'+expert.filter(q=>q.category===i).length+' 題').join('<br>')+
- '<p>採一般五組一對，不計特殊胡法。未見張數是扣除題面已知牌後的上限，包含對手可能握有的牌。</p>')
+ '<p>採一般五組一對，不計特殊胡法。吃牌後不可立即打出同張或換吃另一端。未特別說明時視為沒有過水，也沒有其他玩家搶先宣告。未見張數是扣除題面已知牌後的上限，包含對手可能握有的牌。</p>')
  button('開始挑戰',()=>expertQuiz(shuffle(expert.map((_,i)=>i)),0,new Map()))
 }
 function expertResult(marks){
