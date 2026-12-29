@@ -159,6 +159,163 @@ function scoreMenu(){
  button(label+' · '+order.length+' 題',()=>quiz(scoreIndex,order[0],order))
  }
 }
+
+// 高手題的數牌以「同花色數字＋花色」記錄，字牌逐張記錄。
+const expertIndex=games.length
+const expert=[]
+const categories=['高階何切','複合多面聽','讀牌與防守','攻守判斷','吃碰決策','逆風實戰']
+games.push(['高手技術挑戰','30 題隨機實戰，挑戰雀神稱號',expert])
+function unpack(s){
+ return s.split(' ').flatMap(g=>suits[g.at(-1)]?[...g.slice(0,-1)].map(n=>n+g.at(-1)):[...g])
+}
+function count(a,x){return a.filter(v=>v===x).length}
+function complete(s,pair=true){
+ if(!s)return !pair
+ const x=Number(s[0])
+ return (pair&&s.startsWith(''+x+x)&&complete(s.slice(2),false))||
+ (s.startsWith(''+x+x+x)&&complete(s.slice(3),pair))||
+ (x<=7&&s.includes(x+1)&&s.includes(x+2)&&complete(s.slice(1).replace(x+1,'').replace(x+2,''),pair))
+}
+function waits(s){
+ return [...'123456789'].filter(x=>count([...s],x)<4&&complete([...s,x].sort().join('')))
+}
+const wan=s=>[...s].map(n=>n+'萬').join('、')
+const fixed='123789筒 456條 '
+function addExpert(category,title,hand,wall,rivers,meld,options,why,tip){
+ expert.push({category,title,hand:unpack(hand),wall,rivers:rivers.split('/').map(unpack),
+  meld,options,answer:options[0],why,tip})
+}
+// 另外三組與萬子無交集，僅枚舉萬子的順子、刻子與將眼。
+const cuts=[
+ ['11234567','14/79/36','拆一對一萬後，萬子仍能重組。比較各組三面聽占用了多少自己的牌。'],
+ ['22234567','25/89/99','二萬能當刻子也能作眼。保留暗刻附近的連張，別只看最外側的兩面。'],
+ ['33445567','36/36/68','連對拆開後有多種兩面聽。六萬已在牌河出現三次。'],
+ ['34567789','18/25/48','兩張七萬看似可以作眼，但拆掉一張後可讓將眼隨進張改變。'],
+ ['22345678','25/58/28','保留二萬作眼的同時，也要考慮改用其他牌作眼的可能。'],
+ ['12344567','147/147/17','三面聽未必勝過兩面聽。先扣掉三家都打過的牌。']
+]
+for(const [i,[s,seen,tip]] of cuts.entries()){
+ const rows=[...new Set(s)].map(x=>{
+  const rest=s.replace(x,'')
+  const w=waits(rest)
+  const n=w.reduce((v,t)=>v+4-count([...s,...seen],t),0)
+  return {x,w,n}
+ }).sort((a,b)=>b.n-a.n)
+ const options=rows.map(r=>r.x+'萬')
+ const why=rows.map(r=>'打 '+r.x+'萬　'+(r.w.length?'聽 '+wan(r.w)+'，未見 '+r.n+' 張':'未聽牌')).join('<br>')
+ addExpert(0,'打哪張萬子，聽牌後未見的胡牌張數最多？',fixed+s+'萬',64-i*3,
+  seen.split('/').map(g=>g+'萬').join('/'),'',options,why,tip+' 計算時打出的牌也要扣除。')
+}
+const shapes=[
+ ['2345678','158','2589','拆成 234、567 可單吊 8；改成 345、678 可單吊 2；中間的 5 也能作眼。'],
+ ['1112345','236','1256','保留 111 可用 234 或 345 搭配單吊；改用 11 作眼，剩下 123、45 等 3 或 6。'],
+ ['2223456','147','1347','把 22 當眼時，23456 等 1、4、7；把 222 當刻子，3456 還能單吊 3 或 6。'],
+ ['3334567','258','2458','33 作眼時，34567 等 2、5、8；333 作刻時，4567 還能單吊 4 或 7。'],
+ ['2344456','17','1478','摸 1 可排 123、456、44；摸 7 可排 234、567、44；摸 4 則排 234、456、44。']
+]
+for(const [i,[s,a,b,tip]] of shapes.entries()){
+ const w=waits(s),seen=['19','27','39','16','58'][i]
+ const counts=w.map(n=>n+'萬 × '+(4-count([...s,...seen],n)))
+ addExpert(1,'哪些牌能胡？選出完整組合。',fixed+s+'萬',44-i*4,
+  seen[0]+'萬 北/東 8條/'+seen[1]+'萬 白','',[wan(w),wan(a),wan(b)],tip,'未見張數　'+counts.join('、')+'。別把固定的三組順子拆掉。')
+}
+
+const loose='13589萬 2489筒 13678條 '
+const ready='123789萬 456筒 234條 東東 '
+const slow='12479萬 358筒 12489條 '
+const defense=[
+ ['對家已副露三組。哪張能排除一般牌型放槍？','北北/北 5筒/5筒 5筒','對家','123筒 678筒 789筒','北西 5筒','北 5筒 7條','北已見三張，手上是最後一張，無法再配對或組順。','5筒雖也見三張，仍可能補 4、6筒。7條也可補 5、6條。'],
+ ['哪一門最需要提防下家做混一色？','東 2萬/白 5萬/3筒 7萬','下家','234條 666條 南南南','西中發','條子 萬子 筒子','兩副條子加南風刻，下家又打出筒、萬，應優先留意條子。','字牌也能加入混一色。副露只是線索，不能推定已聽牌。'],
+ ['上家剛碰第二副三元牌，哪張可能直接補成大三元？','9筒 西/4萬 北/東 9條','上家','中中中 發發發','白南西','白 8筒 西','上家若握兩張白，白板能完成第三副三元刻。','西和 8筒仍可能放槍，但不能直接補出白板刻子。'],
+ ['上家早巡打過 6條，現在怎麼判斷？','6條 東/南 白/西 2萬','上家','345條 777筒','北南中','仍可能改聽6條 之前打過就安全 必定單吊6條','本題採打過仍可胡的桌規。新摸到 4、5條就可能改聽 3、6條。','先前捨牌只能說明當時的選擇，無法確認現在的等待。'],
+ ['哪張數牌不能被對手用來補順子？','2萬 3萬/2萬 北/2萬 白','上家','','東南西','1萬 9萬 9筒','三張 2萬已打出，第四張在手。1萬只能靠 2、3萬成順。','1萬仍可能被單吊或碰胡。9萬與 9筒都還可能補 7、8。'],
+ ['對家已有四組副露，剩四張暗牌。哪種判斷成立？','北 3萬/東 4條/西 8條','對家','123萬 456萬 789筒 白白白','中南發','可能雙碰或兩面 一定只剩單吊 一定還沒聽','四張可為兩對，也可是一對加兩面搭，甚至是一副面子加單張。','副露多代表暗牌少，不能光看副露數就確定聽口。']
+]
+for(const [i,[title,river,who,meld,tail,opts,why,tip]] of defense.entries()){
+ const hand=i===4?'123589萬 2489筒 1367條 ':loose
+ addExpert(2,title,hand+tail,[11,28,18,22,14,9][i],river,meld?who+' '+meld:'',opts.split(' '),why,tip)
+}
+const decisions=[
+ [3,'只比速度。哪一手保留最多未見胡牌？',ready+'45條 北',38,'北 1筒/西 8萬/北 2筒','','打北 打4條 打東','打北後四組順子加東風眼，45條等 3、6條。3條手中一張，合計未見 7 張。','拆 4條或東風會留下孤張北，失去聽牌。北只見兩張，進攻仍有風險。'],
+ [3,'末巡只求不放槍，該打哪張？',ready+'45條 5筒',4,'東 北/東 8萬/西 2筒','下家 123筒 678筒 999筒','拆東 打5筒追聽 打4條','兩張東在手，另兩張已打出。拆東可排除一般牌型放槍。','打 5筒可保留聽牌，但下家三組都是筒子。4條仍可補順。'],
+ [3,'兩種打法都能聽。只看未見張數，要留哪搭？','123789萬 456筒 222條 白白 346條',24,'5條 5條/5條 1條/西 8萬','','打6條 打3條','留 3、4條可等 2、5條，各剩一張未見；另可拆 222 改用 234、22 配白白，還等兩張白，合計未見 4 張。','留 4、6條只能等 5條。別忽略暗刻能拆成眼。'],
+ [3,'莊家副露三組，想維持聽牌又排除放槍，打哪張？',ready+'67條 發',13,'發 北/發 西/發 3萬','對家 345筒 777筒 999條','打發 打7條 打東','發已見三張，最後一張可安全打出，留下 6、7條等 5、8條。','拆東或 7條會退聽，且兩者仍有配對或組順的可能。'],
+ [3,'只剩一次摸牌機會，哪張能保留仍有未見張的聽口？','123789萬 456筒 999條 東東 124條',6,'3條 3條/3條 3條/南 白','','都沒有 打4條 打1條','打 4條留 12，打 1條留 24，都只能等 3條。四張 3條已全出。','帳面聽牌不等於還有機會胡。此時優先比較捨牌安全度。'],
+ [4,'上家打 3條。哪個操作可立刻聽兩面？','123789萬 456筒 東東 1245條 北',32,'西 3條/1筒 8筒/南 白','','吃12打北 吃45打北 不吃就已聽','用 1、2條吃成 123，打北後留 45，等 3、6條，未見 7 張。','用 45 吃只剩 12 邊聽 3條。上家打出的那張已在副露，不重複扣。'],
+ [4,'對家打東。以立刻聽牌為目標怎麼做？','123789萬 456筒 東東 白白 67條 北',26,'西 2條/中 東/1筒 3條','','碰東打北 碰東打白 不碰已聽','碰東成第四組，留白作眼、67條等 5、8條，共 8 張未見。','若打白，單白和北無法配成眼。碰牌換速度，也放棄門清。'],
+ [4,'下家打 3條，哪個操作合乎規則？','123789萬 456筒 東東 1245條 北',29,'南 4筒/6筒 西/白 3條','','不能吃也不能碰 吃12打北 碰3條','只能吃上家打出的牌。你沒有兩張 3條，也不能碰。','即使吃牌能進聽，也要先確認出牌者。這手還有孤張北，不能直接胡。'],
+ [4,'上家打 5筒，想吃完聽最多未見張，選哪組？','123789萬 456條 東東 3467筒 白',22,'南 5筒/2筒 2筒/2筒 北','','吃34打白 吃67打白 吃46打白','吃 34 留 67，等 5、8筒，未見 7 張。吃 67 留 34，等 2、5筒，只剩 4 張未見。','吃 46 留 37，無法一張成組。兩面搭也要比較已見張數。'],
+ [5,'莊家連三，手牌零散。哪張能確定安全？',slow+'北 南 西 白',10,'南 白/南 北/南 西','對家 234萬 666筒 789條','南 北 白','南風已見三張，手上的最後一張不能再被配對。','北、白各還有兩張未見。連莊提高失分代價，沒有改變每張牌的組合。'],
+ [5,'想保留連續兩巡的安全牌，應留哪一對？',slow+'東東 中中',15,'東 9條/東 1筒/中 北','上家 345筒 789筒','東東 中中','東已打出兩張，加上手中的兩張剛好四張。連打兩張都無人能配對。','中還有一張在外，仍可能被單吊。這裡只比較安全存量。'],
+ [5,'手氣差又落後，最後幾巡只求減少放槍，怎麼選？',loose+'中中 白',7,'白 7萬/中 白/白 西','下家 111筒 333筒 678筒','打白 打中 打8筒','白已見三張，打白能安全度過這一巡。','中仍有一張未見，可被單吊。8筒能補下家的筒子順子，不值得為追分硬打。'],
+ [5,'莊家已亮四組。哪張可安全打出又保留三面聽？','123789筒 456條 東東 23456萬 北',8,'北 7條/北 發/北 西','對家 123條 555筒 678條 中中中','北 2萬 東','打北後 23456萬可分成 23＋456 或 234＋56，等 1、4、7萬，共 11 張未見。','北已見三張。打 2萬或拆東都會留下孤張北，放棄現成聽牌。']
+]
+for(const [cat,title,hand,wall,river,meld,opts,why,tip] of decisions)
+ addExpert(cat,title,hand,wall,river,meld,opts.split(' '),why,tip)
+
+function expertMenu(){
+ show('高手技術挑戰','30 題實戰','<p>每回隨機出題，不重複。評級只計首次作答，離開本回後重新開始。錯題會存入我的進度。</p>'+
+ categories.map((c,i)=>c+'　'+expert.filter(q=>q.category===i).length+' 題').join('<br>')+
+ '<p>採一般五組一對，不計特殊胡法。未見張數是扣除題面已知牌後的上限，包含對手可能握有的牌。</p>')
+ button('開始挑戰',()=>expertQuiz(shuffle(expert.map((_,i)=>i)),0,new Map()))
+}
+function expertResult(marks){
+ const n=[...marks.values()].filter(Boolean).length
+ const rank=n===30?'👑 雀神':n>=25?'牌桌宗師':n>=19?'麻將高手':n>=11?'牌桌老手':'麻將新秀'
+ show('首次答對 '+n+' / 30　正確率 '+Math.round(n/30*100)+'%',rank,
+ categories.map((c,i)=>{
+ const ids=[...marks.keys()].filter(id=>expert[id].category===i)
+ return '<p>'+c+'　'+ids.filter(id=>marks.get(id)).length+' / '+ids.length+'</p>'
+ }).join(''))
+ button('複習錯題',progress)
+ button('再挑戰',expertMenu,'choice')
+}
+function expertQuiz(order,pos,marks){
+ const id=order[pos],q=expert[id]
+ const row=a=>'<div class="rack">'+tiles(a)+'</div>'
+ const board=q.rivers.map((r,i)=>{
+ const seat=['上家','對家','下家'][i]
+ const meld=q.meld.startsWith(seat)?q.meld.slice(3).split(' ').map(g=>row(unpack(g))).join(''):'無'
+ return '<div class="seat"><b>'+seat+'</b>'+row(r)+'<div>'+meld+'</div></div>'
+ }).join('')
+ show(categories[q.category]+'　'+(marks?(pos+1)+' / 30':'複習 #'+(id+1)),q.title,
+ '<section class="expert"><div>牌牆剩 '+q.wall+' 張　・　你的手牌 '+q.hand.length+' 張</div>'+row(q.hand)+
+ '<div class="seat"><b>位置</b><b>近期牌河 →</b><b>副露</b></div>'+board+
+ '<small>僅列相關捨牌。未見張數依畫面估算，不等於牌牆餘量。</small></section>')
+ const choices=document.createElement('div')
+ choices.className='expert-options'
+ article.append(choices)
+ const out=document.createElement('output')
+ function answer(value){
+  const correct=value===q.answer
+  if(marks&&!marks.has(id))marks.set(id,correct)
+  recordAnswer(expertIndex,id,correct)
+  choices.querySelectorAll('button').forEach(b=>b.disabled=true)
+  out.innerHTML='<div class="result">'+(correct?'':'<b class="wrong">你選了 '+value+'</b>')+
+  '<b class="right">'+(correct?'答對了！':'正解 ')+q.answer+'</b></div><div class="breakdown"><h3>答案解析</h3><p>'+q.why+'</p><b>判斷重點</b><p>'+q.tip+'</p></div>'
+  button('回到解析',()=>out.scrollIntoView({block:'start'}),'choice',choices)
+  const actions=document.createElement('div')
+  actions.className='score-actions'
+  article.append(actions)
+  button('查看題目',()=>dialog.scrollTop=0,'choice',actions)
+  if(!correct)button('再試一次',()=>expertQuiz(order,pos,marks),'choice',actions)
+  if(!marks)button('我的進度',progress,'primary',actions)
+  else if(pos+1<order.length)button('下一題 →',()=>expertQuiz(order,pos+1,marks),'primary',actions)
+  else button('看評級',()=>expertResult(marks),'primary',actions)
+  out.scrollIntoView({block:'start'})
+ }
+ for(const v of shuffle([...q.options]))button(v,()=>answer(v),'choice',choices)
+ article.append(out)
+}
+
+function recordAnswer(i,j,correct){
+ const id=i+'-'+j
+ state.total++
+ if(correct)state.right++
+ state.miss=state.miss.filter(x=>x!==id)
+ if(!correct)state.miss.push(id)
+ save()
+}
 let state={done:[],total:0,right:0,miss:[]},temporary=false
 try{Object.assign(state,JSON.parse(localStorage.getItem('mj16-v1')))}catch{temporary=true}
 function save(){
@@ -174,7 +331,7 @@ function render(){
  const el=document.createElement('button')
  el.className='card'
  el.innerHTML=(faces?'<div class="decor" style="--bg:'+color+'">'+tiles(faces)+'</div>':'')+'<small>'+(faces?(state.done.includes(i)?'✓ 已完成':'LESSON 0'+(i+1)):color.length+' 題')+'</small><h3>'+name+'<u>↗</u></h3><p>'+desc+'</p>'
- el.onclick=()=>data===games&&i===scoreIndex?scoreMenu():open(i)
+ el.onclick=()=>data===games&&i===expertIndex?expertMenu():data===games&&i===scoreIndex?scoreMenu():open(i)
  box.append(el)
  })
  }
@@ -243,13 +400,9 @@ function quiz(i,j=0,order){
  const out=document.createElement('output')
  if(!body)article.querySelector('h2').classList.add('practice-title')
  function choose(value){
- const correct=value===answer,id=i+'-'+j
+ const correct=value===answer
  article.querySelectorAll('button').forEach(el=>el.disabled=true)
- state.total++
- if(correct)state.right++
- state.miss=state.miss.filter(x=>x!==id)
- if(!correct)state.miss.push(id)
- save()
+ recordAnswer(i,j,correct)
  const mistake=correct?'':'<b class="wrong">你選了 '+value+'</b>'
  out.innerHTML='<div class="result">'+mistake+'<b class="right">'+(correct?'答對了！':'正解 ')+answer+'</b></div>'+(body?why:practiceExplanation(i,j,value,answer,why))
  const actions=document.createElement('div')
@@ -278,7 +431,7 @@ function progress(){
  show('我的進度','已完成 '+state.done.length+' / 4 班','<p>累計答對 '+state.right+' / '+state.total+' 題　'+(state.total?'正確率 '+Math.round(state.right/state.total*100)+'%':'')+'</p><p>'+(temporary?'瀏覽器無法儲存，進度僅保留至重新整理。':'進度儲存在此瀏覽器，重答也計入正確率。')+'</p><h3>待複習錯題（'+state.miss.length+'）</h3>')
  for(const id of state.miss){
  const [i,j]=id.split('-').map(Number)
- button(games[i][0]+' 第 '+(j+1)+' 題',()=>quiz(i,j),'choice')
+ button(games[i][0]+' 第 '+(j+1)+' 題',()=>i===expertIndex?expertQuiz([j],0,null):quiz(i,j),'choice')
  }
  button('繼續學習 →',resume)
 }
